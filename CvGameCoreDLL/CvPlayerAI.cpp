@@ -2780,6 +2780,13 @@ int CvPlayerAI::AI_countPlotDanger(CvPlot* pPlot, int iRange, bool bTestMoves, b
 		}
 	}
 
+	if (isHexMap())
+	{
+		// (the hex map: six plots beside a plot and twelve at two steps, where the square
+		// map has eight and sixteen; rounded to the nearest)
+		iBorderDanger = (((iBorderDanger * 4) + 1) / 3);
+	}
+
 	if (iBorderDanger > 0)
 	{
 	    if (bBorderDangerCounts)
@@ -2872,6 +2879,12 @@ int CvPlayerAI::AI_getUnitDanger(CvUnit* pUnit, int iRange, bool bTestMoves, boo
 				}
 			}
 		}
+	}
+
+	if (isHexMap())
+	{
+		// (as in AI_countPlotDanger)
+		iBorderDanger = (((iBorderDanger * 4) + 1) / 3);
 	}
 
 	if (iBorderDanger > 0)

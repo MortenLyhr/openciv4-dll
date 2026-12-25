@@ -7555,6 +7555,12 @@ int CvUnitAI::AI_getPlotDefendersNeeded(CvPlot* pPlot, int iExtra)
 		}
 	}
 
+	if (isHexMap())
+	{
+		// (the hex map: 19 plots within two steps where the square map has 25)
+		iNumPlots = ((iNumPlots * 25) / 19);
+	}
+
 	if ((iNumHostiles == 0) && (iNumPlots < 4))
 	{
 		if (iNeeded > 1)

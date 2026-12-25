@@ -4807,6 +4807,10 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 
 		if (eUnit != NO_UNIT)
 		{
+			// (the hex map: six plots around the hut where the square map has eight, so the
+			// chance on each is 8/6 of the data's, for the same number of barbarians)
+			const int iBarbProb = (isHexMap() ? std::min(100, ((GC.getGoodyInfo(eGoody).getBarbarianUnitProb() * 8) / 6)) : GC.getGoodyInfo(eGoody).getBarbarianUnitProb());
+
 			for (iPass = 0; iPass < 2; iPass++)
 			{
 				if (iBarbCount < GC.getGoodyInfo(eGoody).getMinBarbarians())
@@ -4823,7 +4827,7 @@ void CvPlayer::receiveGoody(CvPlot* pPlot, GoodyTypes eGoody, CvUnit* pUnit)
 								{
 									if (pLoopPlot->getNumUnits() == 0)
 									{
-										if ((iPass > 0) || (GC.getGameINLINE().getSorenRandNum(100, "Goody Barbs") < GC.getGoodyInfo(eGoody).getBarbarianUnitProb()))
+										if ((iPass > 0) || (GC.getGameINLINE().getSorenRandNum(100, "Goody Barbs") < iBarbProb))
 										{
 											GET_PLAYER(BARBARIAN_PLAYER).initUnit(eUnit, pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), ((pLoopPlot->isWater()) ? UNITAI_ATTACK_SEA : UNITAI_ATTACK));
 											iBarbCount++;

@@ -4517,7 +4517,16 @@ int CvCityAI::AI_neededAirDefenders()
 		}
 	}
 	
-	iDefenders += (iOtherTeam + iEnemyTeam + 2) / 8;
+	if (isHexMap())
+	{
+		// (the hex map: 91 plots within five steps where the square map has 121; the
+		// count is brought to the square map's scale before the fixed divisor)
+		iDefenders += ((((iOtherTeam + iEnemyTeam) * 121) / 91) + 2) / 8;
+	}
+	else
+	{
+		iDefenders += (iOtherTeam + iEnemyTeam + 2) / 8;
+	}
 
 	iDefenders = std::min((iEnemyTeam > 0) ? 4 : 2, iDefenders);
 	

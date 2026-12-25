@@ -5783,6 +5783,14 @@ void CvCity::updateFeatureHealth()
 		}
 	}
 
+	if (isHexMap())
+	{
+		// (the hex map: a city's radius has 19 plots where the square map has 21, so the
+		// same share of forest or flood plain around a city gives the same health)
+		iNewGoodHealth = ((iNewGoodHealth * NUM_CITY_PLOTS) / numCityPlots());
+		iNewBadHealth = ((iNewBadHealth * NUM_CITY_PLOTS) / numCityPlots());
+	}
+
 	iNewGoodHealth /= 100;
 	iNewBadHealth /= 100;
 
