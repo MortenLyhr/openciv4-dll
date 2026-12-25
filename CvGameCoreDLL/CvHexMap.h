@@ -223,6 +223,17 @@ namespace hexmap
 inline bool isHexMap() { return hexmap::g_bHexMap; }
 inline void setHexMap(bool bHex) { hexmap::g_bHexMap = bHex; }
 
+// Hex-only corrections of the unit rules, 0 unless the mod's defines set them (read with the
+// switch in CvGlobals::cacheGlobals): extra sight and extra moves for the units whose own job is
+// exploring (default unit AI UNITAI_EXPLORE: the Scout and the Explorer). A step shows 3 new
+// plots on the hex map and 3 or 5 on the square map, so the same units uncover less of it.
+namespace hexmap
+{
+	inline int g_iExplorerSight = 0;
+	inline int g_iExplorerMoves = 0;
+}
+
+
 // How many plots a city has: NUM_CITY_PLOTS (21) on the square map, 19 on the hex map, there in
 // the first 19 of the same 21 slots. Loops over a city's plots go to this; arrays and the save keep
 // NUM_CITY_PLOTS.

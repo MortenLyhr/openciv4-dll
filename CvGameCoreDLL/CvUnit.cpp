@@ -7125,13 +7125,13 @@ bool CvUnit::isHuman() const
 
 int CvUnit::visibilityRange() const
 {
-	return (GC.getDefineINT("UNIT_VISIBILITY_RANGE") + getExtraVisibilityRange());
+	return (GC.getDefineINT("UNIT_VISIBILITY_RANGE") + getExtraVisibilityRange() + ((m_pUnitInfo->getDefaultUnitAIType() == UNITAI_EXPLORE) ? hexmap::g_iExplorerSight : 0)); // (the hex map's correction, 0 otherwise)
 }
 
 
 int CvUnit::baseMoves() const
 {
-	return (m_pUnitInfo->getMoves() + getExtraMoves() + GET_TEAM(getTeam()).getExtraMoves(getDomainType()));
+	return (m_pUnitInfo->getMoves() + getExtraMoves() + GET_TEAM(getTeam()).getExtraMoves(getDomainType()) + ((m_pUnitInfo->getDefaultUnitAIType() == UNITAI_EXPLORE) ? hexmap::g_iExplorerMoves : 0)); // (the hex map's correction, 0 otherwise)
 }
 
 

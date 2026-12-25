@@ -2586,6 +2586,8 @@ void CvGlobals::cacheGlobals()
 {
 	// The Hex Map mod's switch (CvHexMap.h). A missing define reads 0: the square map.
 	setHexMap(getDefineINT("HEX_MAP") != 0);
+	hexmap::g_iExplorerSight = (isHexMap() ? getDefineINT("HEX_EXPLORER_SIGHT") : 0);
+	hexmap::g_iExplorerMoves = (isHexMap() ? getDefineINT("HEX_EXPLORER_MOVES") : 0);
 
 	m_iMOVE_DENOMINATOR = getDefineINT("MOVE_DENOMINATOR");
 	m_iNUM_UNIT_PREREQ_OR_BONUSES = getDefineINT("NUM_UNIT_PREREQ_OR_BONUSES");
