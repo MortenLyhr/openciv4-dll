@@ -31,6 +31,7 @@ public:
 	bool addRiver(CvPlot *pFreshWaterPlot);
 	bool doHexRiver(int iStartCorner, int iFromCorner); // (the hex map's rivers)
 	bool doHexRiverAtPlot(CvPlot* pPlot, bool bAlongPlot);
+	void mendHexRivers(); // (the hex map: joins the loose pieces of rivers laid for squares)
 	DllExport void addFeatures();													// Exposed to Python
 	DllExport void addBonuses();													// Exposed to Python
 	void addUniqueBonusType(BonusTypes eBonusType);				// Exposed to Python

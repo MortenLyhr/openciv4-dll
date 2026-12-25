@@ -236,8 +236,6 @@ bool CvMapGenerator::canPlaceGoodyAt(ImprovementTypes eImprovement, int iX, int 
 }
 
 
-namespace { void mendHexRivers(); }
-
 void CvMapGenerator::addGameElements()
 {
 	addRivers();
@@ -544,7 +542,7 @@ namespace
 	// For every river that reaches no water: where one of its ends is one side away from another
 	// river (or another piece), that side gets the river too. Rivers that reach water are left
 	// alone, so the rivers the game core lays itself (which always reach water) never change.
-	void mendHexRivers()
+	void mendHexRiversImpl()
 	{
 		const int iNumCorners = GC.getMapINLINE().numPlotsINLINE() * 2;
 		std::vector<int> aiGroup(iNumCorners);
@@ -635,6 +633,11 @@ namespace
 			}
 		}
 	}
+}
+
+void CvMapGenerator::mendHexRivers()
+{
+	mendHexRiversImpl();
 }
 
 // Lays a river from a corner down to the nearest water or river, by the way that costs least

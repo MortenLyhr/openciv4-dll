@@ -738,6 +738,13 @@ void CvGame::assignStartingPlots()
 {
 	PROFILE_FUNC();
 
+	if (isHexMap())
+	{
+		// A scenario's map has just been applied plot by plot (a new random map comes here mended
+		// already): its rivers were laid for squares, see CvMapGenerator::mendHexRivers.
+		CvMapGenerator::GetInstance().mendHexRivers();
+	}
+
 	CvPlot* pPlot;
 	CvPlot* pBestPlot;
 	bool bStartFound;
