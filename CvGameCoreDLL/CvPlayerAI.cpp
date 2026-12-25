@@ -4899,7 +4899,15 @@ int CvPlayerAI::AI_getCloseBordersAttitude(PlayerTypes ePlayer) const
 		return 0;
 	}
 
-	iPercent = std::min(60, (AI_calculateStolenCityRadiusPlots(ePlayer) * 3));
+	int iStolenPlots = AI_calculateStolenCityRadiusPlots(ePlayer);
+	if (isHexMap())
+	{
+		// (the hex map: a city's radius has 19 plots where the square map has 21, so the same
+		// overlap of two cities counts fewer plots; scaled to count as it does on squares)
+		iStolenPlots = ((iStolenPlots * NUM_CITY_PLOTS) / numCityPlots());
+	}
+
+	iPercent = std::min(60, (iStolenPlots * 3));
 
 	if (GET_TEAM(getTeam()).AI_isLandTarget(GET_PLAYER(ePlayer).getTeam()))
 	{
