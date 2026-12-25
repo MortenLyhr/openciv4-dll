@@ -333,8 +333,8 @@ inline DirectionTypes directionXY(const CvPlot* pFromPlot, const CvPlot* pToPlot
 }
 
 CvPlot* plotCity(int iX, int iY, int iIndex);																			// Exposed to Python
-int plotCityXY(int iDX, int iDY);
-int plotCityXY(int iY, int iDX, int iDY); // the hex map needs the city's row																									// Exposed to Python
+int plotCityXY(int iDX, int iDY);																									// Exposed to Python
+int plotCityXY(int iY, int iDX, int iDY); // (the hex map needs the city's row)
 int plotCityXY(const CvCity* pCity, const CvPlot* pPlot);													// Exposed to Python
 
 CardinalDirectionTypes getOppositeCardinalDirection(CardinalDirectionTypes eDir);	// Exposed to Python 
