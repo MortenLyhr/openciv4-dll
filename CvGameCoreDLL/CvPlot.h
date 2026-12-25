@@ -109,6 +109,7 @@ public:
 	void changeAdjacentSight(TeamTypes eTeam, int iRange, bool bIncrement, CvUnit* pUnit, bool bUpdatePlotGroups);
 	bool canSeePlot(CvPlot *plot, TeamTypes eTeam, int iRange, DirectionTypes eFacingDirection) const;
 	bool canSeeDisplacementPlot(TeamTypes eTeam, int dx, int dy, int originalDX, int originalDY, bool firstPlot, bool outerRing) const;
+	bool canSeeHexPlot(TeamTypes eTeam, int iDQ, int iDR, bool firstPlot, bool outerRing) const; // (the hex map)
 	bool shouldProcessDisplacementPlot(int dx, int dy, int range, DirectionTypes eFacingDirection) const;
 	void updateSight(bool bIncrement, bool bUpdatePlotGroups);
 	void updateSeeFromSight(bool bIncrement, bool bUpdatePlotGroups);
@@ -254,6 +255,11 @@ public:
 																																																		
 	DllExport CardinalDirectionTypes getRiverNSDirection() const;																			// Exposed to Python					
 	DllExport CardinalDirectionTypes getRiverWEDirection() const;																			// Exposed to Python					
+
+	// (the hex map's rivers: a plot's own sides are east, south-east and south-west)
+	bool isHexRiverEdge(DirectionTypes eSide) const;
+	void setHexRiverEdge(DirectionTypes eSide, bool bNewValue, bool bFlowForward);
+	int getHexRiverEdgeCount() const;
 
 	CvPlot* getInlandCorner() const;																																	// Exposed to Python
 	bool hasCoastAtSECorner() const;

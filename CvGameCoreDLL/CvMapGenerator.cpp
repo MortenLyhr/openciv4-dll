@@ -336,6 +336,15 @@ void CvMapGenerator::addRivers()
 			iSeaWaterRange = (GC.getDefineINT("RIVER_SOURCE_MIN_SEAWATER_RANGE") / 2);
 		}
 
+		if (isHexMap())
+		{
+			// (a hex river takes a short way to the sea and gives its water only to the plots
+			// along its sides, so sources may lie two steps nearer to other rivers: that gives
+			// about as many river and fresh water plots as the square map has, measured on
+			// Fractal and Continents, docs/hex/notes-core.md)
+			iRiverSourceRange = std::max(1, iRiverSourceRange - 2);
+		}
+
 		for (iI = 0; iI < GC.getMapINLINE().numPlotsINLINE(); iI++)
 		{
 			gDLL->callUpdater();
@@ -353,6 +362,12 @@ void CvMapGenerator::addRivers()
 					{
 						if (!(GC.getMapINLINE().findWater(pLoopPlot, iSeaWaterRange, false)))
 						{
+							if (isHexMap())
+							{
+								doHexRiverAtPlot(pLoopPlot, false);
+								continue;
+							}
+
 							pStartPlot = pLoopPlot->getInlandCorner();
 
 							if (pStartPlot != NULL)
@@ -369,8 +384,314 @@ void CvMapGenerator::addRivers()
 
 // pStartPlot = the plot at whose SE corner the river is starting
 // 
+// ---------------------------------------------------------------------------------------------
+// The hex map's rivers (the Hex Map mod). A river runs from corner to corner along the sides of
+// the hexes; three sides meet at a corner. Of a hex's six corners two are its own: the bottom one
+// ("south", shared with its south-east and south-west neighbours) and the lower right one
+// ("east", shared with its east and south-east neighbours). The sides at them:
+//   south corner of P:  P's south-east side  to P's east corner
+//                       P's south-west side  to the west plot's east corner
+//                       the south-west plot's east side  to the south-west plot's east corner
+//   east corner of P:   P's east side        to the north-east plot's south corner
+//                       P's south-east side  to P's south corner
+//                       the east plot's south-west side  to the east plot's south corner
+// A corner is 2 * plot number + (0 south, 1 east).
+
+namespace
+{
+	struct HexSide
+	{
+		CvPlot* pOwner; // the plot whose own side it is
+		DirectionTypes eSide; // DIRECTION_EAST, _SOUTHEAST or _SOUTHWEST of the owner
+		int iToCorner; // the corner at its other end, -1 for none (off the map)
+		bool bForward; // going this way is north along an east side, eastwards along a southern side
+	};
+
+	int hexCorner(const CvPlot* pPlot, bool bEast)
+	{
+		return ((pPlot == NULL) ? -1 : ((GC.getMapINLINE().plotNumINLINE(pPlot->getX_INLINE(), pPlot->getY_INLINE()) * 2) + (bEast ? 1 : 0)));
+	}
+
+	CvPlot* hexCornerPlot(int iCorner)
+	{
+		return GC.getMapINLINE().plotByIndexINLINE(iCorner / 2);
+	}
+
+	// The three plots that meet at a corner (NULL off the map).
+	void hexCornerPlots(int iCorner, CvPlot* apPlots[3])
+	{
+		CvPlot* pPlot = hexCornerPlot(iCorner);
+		apPlots[0] = pPlot;
+		apPlots[1] = plotDirection(pPlot->getX_INLINE(), pPlot->getY_INLINE(), DIRECTION_SOUTHEAST);
+		apPlots[2] = plotDirection(pPlot->getX_INLINE(), pPlot->getY_INLINE(), ((iCorner & 1) ? DIRECTION_EAST : DIRECTION_SOUTHWEST));
+	}
+
+	// The three sides that meet at a corner; a side whose owner is off the map has pOwner NULL.
+	void hexCornerSides(int iCorner, HexSide aSides[3])
+	{
+		CvPlot* pPlot = hexCornerPlot(iCorner);
+		const int iX = pPlot->getX_INLINE();
+		const int iY = pPlot->getY_INLINE();
+
+		if (iCorner & 1)
+		{
+			CvPlot* pEast = plotDirection(iX, iY, DIRECTION_EAST);
+			aSides[0].pOwner = pPlot;
+			aSides[0].eSide = DIRECTION_EAST;
+			aSides[0].iToCorner = hexCorner(plotDirection(iX, iY, DIRECTION_NORTHEAST), false);
+			aSides[0].bForward = true; // north
+			aSides[1].pOwner = pPlot;
+			aSides[1].eSide = DIRECTION_SOUTHEAST;
+			aSides[1].iToCorner = hexCorner(pPlot, false);
+			aSides[1].bForward = false; // from the east corner down to the south corner: westwards
+			aSides[2].pOwner = pEast;
+			aSides[2].eSide = DIRECTION_SOUTHWEST;
+			aSides[2].iToCorner = hexCorner(pEast, false);
+			aSides[2].bForward = true; // down the east plot's south-west side: eastwards
+		}
+		else
+		{
+			CvPlot* pSouthWest = plotDirection(iX, iY, DIRECTION_SOUTHWEST);
+			aSides[0].pOwner = pPlot;
+			aSides[0].eSide = DIRECTION_SOUTHEAST;
+			aSides[0].iToCorner = hexCorner(pPlot, true);
+			aSides[0].bForward = true; // up to the east corner: eastwards
+			aSides[1].pOwner = pPlot;
+			aSides[1].eSide = DIRECTION_SOUTHWEST;
+			aSides[1].iToCorner = hexCorner(plotDirection(iX, iY, DIRECTION_WEST), true);
+			aSides[1].bForward = false; // westwards
+			aSides[2].pOwner = pSouthWest;
+			aSides[2].eSide = DIRECTION_EAST;
+			aSides[2].iToCorner = hexCorner(pSouthWest, true);
+			aSides[2].bForward = false; // south
+		}
+	}
+
+	// A river can end here: water (or the map's edge) touches the corner, or a river already
+	// passes through it.
+	bool hexCornerIsEnd(int iCorner)
+	{
+		CvPlot* apPlots[3];
+		hexCornerPlots(iCorner, apPlots);
+		for (int iI = 0; iI < 3; iI++)
+		{
+			if ((apPlots[iI] == NULL) || apPlots[iI]->isWater())
+			{
+				return true;
+			}
+		}
+
+		HexSide aSides[3];
+		hexCornerSides(iCorner, aSides);
+		for (int iI = 0; iI < 3; iI++)
+		{
+			if ((aSides[iI].pOwner != NULL) && aSides[iI].pOwner->isHexRiverEdge(aSides[iI].eSide))
+			{
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	// How unwilling a river is to pass a corner: the height of the three plots round it (the
+	// square map's getRiverValueAtPlot weighs the plot types the same way) and a little chance
+	// that depends only on the place.
+	int hexCornerCost(int iCorner)
+	{
+		CvPlot* apPlots[3];
+		hexCornerPlots(iCorner, apPlots);
+		int iCost = 10;
+		for (int iI = 0; iI < 3; iI++)
+		{
+			if (apPlots[iI] != NULL)
+			{
+				iCost += ((PLOT_LAND - apPlots[iI]->getPlotType()) * 12); // hills 12, peaks 24 each
+			}
+		}
+
+		CvRandom riverRand;
+		riverRand.init((iCorner * 43251267) + 8273903);
+		iCost += riverRand.get(10, "River Rand");
+
+		return iCost;
+	}
+}
+
+// Lays a river from a corner down to the nearest water or river, by the way that costs least
+// (low ground first). Nothing is laid when no way leads there, so no river ends in the open.
+// iFromCorner: a corner next to iStartCorner that the river comes from (the side between them is
+// laid too and the river does not turn back through it), or -1.
+bool CvMapGenerator::doHexRiver(int iStartCorner, int iFromCorner)
+{
+	const int iNumCorners = GC.getMapINLINE().numPlotsINLINE() * 2;
+	std::vector<int> aiCost(iNumCorners, MAX_INT);
+	std::vector<int> aiParent(iNumCorners, -1);
+	std::vector<bool> abDone(iNumCorners, false);
+	std::vector<std::pair<int, int> > aOpen; // (-cost, -corner): a heap whose top is the cheapest, the lowest corner first among equals
+
+	if (iFromCorner != -1)
+	{
+		abDone[iFromCorner] = true;
+	}
+
+	aiCost[iStartCorner] = 0;
+	aOpen.push_back(std::make_pair(0, -iStartCorner));
+
+	int iEndCorner = -1;
+
+	while (!aOpen.empty())
+	{
+		std::pop_heap(aOpen.begin(), aOpen.end());
+		const int iCorner = -aOpen.back().second;
+		const int iCost = -aOpen.back().first;
+		aOpen.pop_back();
+
+		if (abDone[iCorner] || (iCost != aiCost[iCorner]))
+		{
+			continue;
+		}
+		abDone[iCorner] = true;
+
+		if (hexCornerIsEnd(iCorner))
+		{
+			iEndCorner = iCorner;
+			break;
+		}
+
+		HexSide aSides[3];
+		hexCornerSides(iCorner, aSides);
+		for (int iI = 0; iI < 3; iI++)
+		{
+			const int iNext = aSides[iI].iToCorner;
+			if ((aSides[iI].pOwner == NULL) || (iNext == -1) || abDone[iNext])
+			{
+				continue;
+			}
+			const int iNextCost = iCost + hexCornerCost(iNext);
+			if (iNextCost < aiCost[iNext])
+			{
+				aiCost[iNext] = iNextCost;
+				aiParent[iNext] = iCorner;
+				aOpen.push_back(std::make_pair(-iNextCost, -iNext));
+				std::push_heap(aOpen.begin(), aOpen.end());
+			}
+		}
+	}
+
+	if (iEndCorner == -1)
+	{
+		return false;
+	}
+
+	// from the source to the mouth
+	std::vector<int> aiCourse;
+	for (int iCorner = iEndCorner; iCorner != -1; iCorner = aiParent[iCorner])
+	{
+		aiCourse.push_back(iCorner);
+	}
+	if (iFromCorner != -1)
+	{
+		aiCourse.push_back(iFromCorner);
+	}
+	std::reverse(aiCourse.begin(), aiCourse.end());
+
+	for (int iI = 0; (iI + 1) < (int)aiCourse.size(); iI++)
+	{
+		HexSide aSides[3];
+		hexCornerSides(aiCourse[iI], aSides);
+		for (int iJ = 0; iJ < 3; iJ++)
+		{
+			if ((aSides[iJ].pOwner != NULL) && (aSides[iJ].iToCorner == aiCourse[iI + 1]))
+			{
+				aSides[iJ].pOwner->setHexRiverEdge(aSides[iJ].eSide, true, aSides[iJ].bForward);
+				break;
+			}
+		}
+	}
+
+	return true;
+}
+
+// A river that starts at one of the plot's corners. bAlongPlot: its first stretch runs along one
+// of the plot's own sides (to give the plot the river, addRiver); else it starts at a corner
+// away from water and rivers.
+bool CvMapGenerator::doHexRiverAtPlot(CvPlot* pPlot, bool bAlongPlot)
+{
+	const int iX = pPlot->getX_INLINE();
+	const int iY = pPlot->getY_INLINE();
+	// the plot's six corners, clockwise from the top
+	int aiCorners[6];
+	aiCorners[0] = hexCorner(plotDirection(iX, iY, DIRECTION_NORTHWEST), true);
+	aiCorners[1] = hexCorner(plotDirection(iX, iY, DIRECTION_NORTHEAST), false);
+	aiCorners[2] = hexCorner(pPlot, true);
+	aiCorners[3] = hexCorner(pPlot, false);
+	aiCorners[4] = hexCorner(plotDirection(iX, iY, DIRECTION_WEST), true);
+	aiCorners[5] = hexCorner(plotDirection(iX, iY, DIRECTION_NORTHWEST), false);
+
+	int aiShuffle[6];
+	shuffleArray(aiShuffle, 6, GC.getGameINLINE().getMapRand());
+
+	if (!bAlongPlot)
+	{
+		for (int iI = 0; iI < 6; iI++)
+		{
+			const int iCorner = aiCorners[aiShuffle[iI]];
+			if ((iCorner != -1) && !hexCornerIsEnd(iCorner))
+			{
+				return doHexRiver(iCorner, -1);
+			}
+		}
+		return false;
+	}
+
+	// along the side from one corner to the next (clockwise or the other way round), then on
+	const bool bClockwise = (GC.getGameINLINE().getMapRandNum(2, "addRiver") == 0);
+	for (int iPass = 0; iPass < 2; iPass++)
+	{
+		for (int iI = 0; iI < 6; iI++)
+		{
+			const int iFrom = aiCorners[aiShuffle[iI]];
+			const int iTo = aiCorners[(aiShuffle[iI] + (((iPass == 0) == bClockwise) ? 1 : 5)) % 6];
+			// (the side between them is the one towards a neighbour: no river along water)
+			const DirectionTypes eSide = (DirectionTypes)hexmap::SIDES[(aiShuffle[iI] + (((iPass == 0) == bClockwise) ? 0 : 5)) % 6];
+			CvPlot* pNeighbour = plotDirection(iX, iY, eSide);
+			if ((iFrom == -1) || (iTo == -1) || (pNeighbour == NULL) || pNeighbour->isWater() || pPlot->isHexRiverEdge(eSide))
+			{
+				continue;
+			}
+			if (hexCornerIsEnd(iFrom))
+			{
+				continue; // (the river would start in the sea or on another river)
+			}
+			if (doHexRiver(iTo, iFrom) && pPlot->isRiver())
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+// ---------------------------------------------------------------------------------------------
+
 void CvMapGenerator::doRiver(CvPlot *pStartPlot, CardinalDirectionTypes eLastCardinalDirection, CardinalDirectionTypes eOriginalCardinalDirection, int iThisRiverID)
 {
+	if (isHexMap())
+	{
+		// (a river from the plot's lower right corner, the square map's "SE corner"; the
+		// cardinal directions do not apply)
+		if (pStartPlot != NULL)
+		{
+			const int iCorner = hexCorner(pStartPlot, true);
+			if (!hexCornerIsEnd(iCorner))
+			{
+				doHexRiver(iCorner, -1);
+			}
+		}
+		return;
+	}
+
 	if (iThisRiverID == -1)
 	{
 		iThisRiverID = GC.getMapINLINE().getNextRiverID();
@@ -548,6 +869,11 @@ bool CvMapGenerator::addRiver(CvPlot* pFreshWaterPlot)
 		return true;
 	}
 	
+	if (isHexMap())
+	{
+		return doHexRiverAtPlot(pFreshWaterPlot, true);
+	}
+
 	bool bSuccess = false;
 
 	// randomize the order of directions

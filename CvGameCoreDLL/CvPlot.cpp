@@ -1376,6 +1376,18 @@ bool CvPlot::isRiverMask() const
 {
 	CvPlot* pPlot;
 
+	if (isHexMap())
+	{
+		for (int iI = 0; iI < hexmap::NUM_SIDES; iI++)
+		{
+			if (isHexRiverEdge((DirectionTypes)hexmap::SIDES[iI]))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	if (isNOfRiver())
 	{
 		return true;
@@ -1402,9 +1414,107 @@ bool CvPlot::isRiverMask() const
 }
 
 
+// The hex map's rivers (the Hex Map mod; docs/hex/notes-core.md in Civ4-Native has the encoding).
+// A river runs along the sides of the hexes. A plot owns three of its sides: east, south-east and
+// south-west. The save has two flags a plot and a flow direction for each, and keeps them:
+//  - isWOfRiver: the east side. getRiverNSDirection: its flow, north or south.
+//  - isNOfRiver: the southern sides, and getRiverWEDirection says which:
+//      CARDINALDIRECTION_EAST   both, flowing eastwards (down the south-west side, up the south-east)
+//      CARDINALDIRECTION_WEST   both, flowing westwards
+//      NO_CARDINALDIRECTION     both, flow not known
+//      CARDINALDIRECTION_SOUTH  the south-east side only
+//      CARDINALDIRECTION_NORTH  the south-west side only
+//    (the flow along a single slanted side is not stored: it follows from the river's course)
+// The other three sides are the neighbours': west is the west plot's east side, north-east the
+// north-east plot's south-west side, north-west the north-west plot's south-east side.
+bool CvPlot::isHexRiverEdge(DirectionTypes eSide) const
+{
+	CvPlot* pPlot;
+
+	switch (eSide)
+	{
+	case DIRECTION_EAST:
+		return isWOfRiver();
+	case DIRECTION_SOUTHEAST:
+		return (isNOfRiver() && (getRiverWEDirection() != CARDINALDIRECTION_NORTH));
+	case DIRECTION_SOUTHWEST:
+		return (isNOfRiver() && (getRiverWEDirection() != CARDINALDIRECTION_SOUTH));
+	case DIRECTION_WEST:
+	case DIRECTION_NORTHEAST:
+	case DIRECTION_NORTHWEST:
+		pPlot = plotDirection(getX_INLINE(), getY_INLINE(), eSide);
+		return ((pPlot != NULL) && pPlot->isHexRiverEdge(getOppositeDirection(eSide)));
+	default:
+		return false;
+	}
+}
+
+
+// Sets or clears the river along one of the plot's own sides (east, south-east, south-west).
+// bFlowForward: the east side flows north; a southern side flows eastwards.
+void CvPlot::setHexRiverEdge(DirectionTypes eSide, bool bNewValue, bool bFlowForward)
+{
+	if (eSide == DIRECTION_EAST)
+	{
+		setWOfRiver(bNewValue, (bNewValue ? (bFlowForward ? CARDINALDIRECTION_NORTH : CARDINALDIRECTION_SOUTH) : NO_CARDINALDIRECTION));
+		return;
+	}
+
+	FAssert((eSide == DIRECTION_SOUTHEAST) || (eSide == DIRECTION_SOUTHWEST));
+
+	bool bSouthEast = isHexRiverEdge(DIRECTION_SOUTHEAST);
+	bool bSouthWest = isHexRiverEdge(DIRECTION_SOUTHWEST);
+	CardinalDirectionTypes eFlow = ((bSouthEast && bSouthWest) ? getRiverWEDirection() : NO_CARDINALDIRECTION);
+
+	if (eSide == DIRECTION_SOUTHEAST)
+	{
+		bSouthEast = bNewValue;
+	}
+	else
+	{
+		bSouthWest = bNewValue;
+	}
+
+	if (bSouthEast && bSouthWest)
+	{
+		if (bNewValue)
+		{
+			eFlow = (bFlowForward ? CARDINALDIRECTION_EAST : CARDINALDIRECTION_WEST);
+		}
+		setNOfRiver(true, eFlow);
+	}
+	else if (bSouthEast)
+	{
+		setNOfRiver(true, CARDINALDIRECTION_SOUTH);
+	}
+	else if (bSouthWest)
+	{
+		setNOfRiver(true, CARDINALDIRECTION_NORTH);
+	}
+	else
+	{
+		setNOfRiver(false, NO_CARDINALDIRECTION);
+	}
+}
+
+
+// How many of its own three sides have a river (the area's count of river edges).
+int CvPlot::getHexRiverEdgeCount() const
+{
+	return ((isHexRiverEdge(DIRECTION_EAST) ? 1 : 0) + (isHexRiverEdge(DIRECTION_SOUTHEAST) ? 1 : 0) + (isHexRiverEdge(DIRECTION_SOUTHWEST) ? 1 : 0));
+}
+
+
 bool CvPlot::isRiverCrossingFlowClockwise(DirectionTypes eDirection) const
 {
 	CvPlot *pPlot;
+
+	if (isHexMap())
+	{
+		// (a question about the four cardinal sides; nothing in the game core asks it)
+		return false;
+	}
+
 	switch(eDirection)
 	{
 	case DIRECTION_NORTH:
@@ -1469,6 +1579,16 @@ bool CvPlot::isRiverConnection(DirectionTypes eDirection) const
 	if (eDirection == NO_DIRECTION)
 	{
 		return false;
+	}
+
+	if (isHexMap())
+	{
+		// (the river runs on along the way: along one of the two sides next to the side crossed)
+		if (!hexmap::isSide(eDirection))
+		{
+			return false;
+		}
+		return (isRiverCrossing(turnLeftDirection(eDirection)) || isRiverCrossing(turnRightDirection(eDirection)));
 	}
 
 	switch (eDirection)
@@ -1666,7 +1786,12 @@ void CvPlot::changeAdjacentSight(TeamTypes eTeam, int iRange, bool bIncrement, C
 				if (bAerial || shouldProcessDisplacementPlot(dx, dy, iRange - 1, eFacingDirection))
 				{
 					bool outerRing = false;
-					if ((abs(dx) == iRange) || (abs(dy) == iRange))
+					if (isHexMap())
+					{
+						// (rings by hex distance; plotXY below gives no plot beyond the range)
+						outerRing = (hexmap::distance(dx, dy, getY_INLINE()) == iRange);
+					}
+					else if ((abs(dx) == iRange) || (abs(dy) == iRange))
 					{
 						outerRing = true;
 					}
@@ -1718,7 +1843,11 @@ bool CvPlot::canSeePlot(CvPlot *pPlot, TeamTypes eTeam, int iRange, DirectionTyp
 	if (shouldProcessDisplacementPlot(dx, dy, iRange - 1, eFacingDirection))
 	{
 		bool outerRing = false;
-		if ((abs(dx) == iRange) || (abs(dy) == iRange))
+		if (isHexMap())
+		{
+			outerRing = (hexmap::distance(dx, dy, getY_INLINE()) == iRange);
+		}
+		else if ((abs(dx) == iRange) || (abs(dy) == iRange))
 		{
 			outerRing = true;
 		}
@@ -1733,8 +1862,90 @@ bool CvPlot::canSeePlot(CvPlot *pPlot, TeamTypes eTeam, int iRange, DirectionTyp
 	return false;
 }
 
+// The hex map's line of sight, in axial steps (iDQ, iDR) from this plot (CvHexMap.h). The same rule
+// as the square map's below: a plot is seen if a plot one step nearer on the straight line from
+// here is seen and the heights allow it. The plots one step nearer are one (on a straight row of
+// hexes) or two; of two, the one nearer the line counts, both when they are as near.
+bool CvPlot::canSeeHexPlot(TeamTypes eTeam, int iDQ, int iDR, bool firstPlot, bool outerRing) const
+{
+	if ((iDQ == 0) && (iDR == 0))
+	{
+		return true;
+	}
+
+	CvPlot* pPlot = GC.getMapINLINE().plotINLINE(getX_INLINE() + hexmap::offsetDX(iDQ, iDR, getY_INLINE()), getY_INLINE() + iDR);
+	if (pPlot == NULL)
+	{
+		return false;
+	}
+
+	//										NE		E		SE			SW		W			NW
+	static const int aiStep[6][2] = {{0, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, 0}, {-1, 1}};
+	const int iDistance = hexmap::axialDistance(iDQ, iDR);
+	int aiNext[2][2];
+	int aiCross[2];
+	int iNumNext = 0;
+	int iClosest = MAX_INT;
+
+	for (int i = 0; i < 6 && iNumNext < 2; i++)
+	{
+		const int iNextDQ = iDQ + aiStep[i][0];
+		const int iNextDR = iDR + aiStep[i][1];
+		if (hexmap::axialDistance(iNextDQ, iNextDR) < iDistance)
+		{
+			aiNext[iNumNext][0] = iNextDQ;
+			aiNext[iNumNext][1] = iNextDR;
+			aiCross[iNumNext] = abs(iNextDQ * iDR - iNextDR * iDQ); //cross product (the same in axial steps as on the ground, but for a factor)
+			iClosest = std::min(iClosest, aiCross[iNumNext]);
+			iNumNext++;
+		}
+	}
+
+	for (int i = 0; i < iNumNext; i++)
+	{
+		if (aiCross[i] == iClosest)
+		{
+			if (canSeeHexPlot(eTeam, aiNext[i][0], aiNext[i][1], false, false))
+			{
+				int fromLevel = seeFromLevel(eTeam);
+				int throughLevel = pPlot->seeThroughLevel();
+				if (outerRing) //check strictly higher level
+				{
+					CvPlot* passThroughPlot = GC.getMapINLINE().plotINLINE(getX_INLINE() + hexmap::offsetDX(aiNext[i][0], aiNext[i][1], getY_INLINE()), getY_INLINE() + aiNext[i][1]);
+					int passThroughLevel = passThroughPlot->seeThroughLevel();
+					if (fromLevel >= passThroughLevel)
+					{
+						if ((fromLevel > passThroughLevel) || (pPlot->seeFromLevel(eTeam) > fromLevel)) //either we can see through to it or it is high enough to see from far
+						{
+							return true;
+						}
+					}
+				}
+				else
+				{
+					if (fromLevel >= throughLevel) //we can clearly see this level
+					{
+						return true;
+					}
+					else if (firstPlot) //we can also see it if it is the first plot that is too tall
+					{
+						return true;
+					}
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
 bool CvPlot::canSeeDisplacementPlot(TeamTypes eTeam, int dx, int dy, int originalDX, int originalDY, bool firstPlot, bool outerRing) const
 {
+	if (isHexMap())
+	{
+		return canSeeHexPlot(eTeam, hexmap::axialDQ(dx, dy, getY_INLINE()), dy, firstPlot, outerRing);
+	}
+
 	CvPlot *pPlot = plotXY(getX_INLINE(), getY_INLINE(), dx, dy);
 	if (pPlot != NULL)
 	{
@@ -1822,6 +2033,27 @@ bool CvPlot::shouldProcessDisplacementPlot(int dx, int dy, int range, DirectionT
 	}
 	else
 	{
+		if (isHexMap())
+		{
+			// The same cone on the hex map, in whole numbers: twice the way east and the rows
+			// north (a row is sqrt(3)/2 high). 60 degrees wide; for the neighbours 120 degrees, so
+			// that the three ahead are in it (as the three of eight on the square map).
+			//									N		NE		E		SE			S		SW			W			NW
+			static const int aiFacing[8][2] = {{1, 1}, {1, 1}, {2, 0}, {1, -1}, {1, -1}, {-1, -1}, {-2, 0}, {-1, 1}};
+			const int iX2 = 2 * dx + (((getY_INLINE() + dy) & 1) - (getY_INLINE() & 1));
+			const int iDot = aiFacing[eFacingDirection][0] * iX2 + 3 * aiFacing[eFacingDirection][1] * dy; // 4 x the dot product
+			const int iCross = abs(aiFacing[eFacingDirection][0] * dy - aiFacing[eFacingDirection][1] * iX2); // 4 / sqrt(3) x the cross product
+			if (iDot <= 0)
+			{
+				return false;
+			}
+			if (hexmap::distance(dx, dy, getY_INLINE()) <= 1)
+			{
+				return (iCross <= iDot); // within 60 degrees of the facing
+			}
+			return ((3 * iCross) <= iDot); // within 30 degrees
+		}
+
 		//							N		NE		E		SE			S		SW		W			NW
 		int displacements[8][2] = {{0, 1}, {1, 1}, {1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}};
 
@@ -4077,6 +4309,43 @@ void CvPlot::setNOfRiver(bool bNewValue, CardinalDirectionTypes eRiverDir)
 	CvPlot* pAdjacentPlot;
 	int iI;
 
+	if (isHexMap())
+	{
+		// (the direction says which of the two southern sides have the river, so a change of it
+		// alone changes the crossings too)
+		if ((isNOfRiver() != bNewValue) || (eRiverDir != m_eRiverWEDirection))
+		{
+			const int iOldEdges = getHexRiverEdgeCount();
+
+			updatePlotGroupBonus(false);
+			m_bNOfRiver = bNewValue;
+			m_eRiverWEDirection = eRiverDir;
+			updatePlotGroupBonus(true);
+
+			updateRiverCrossing();
+			updateYield();
+
+			for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
+			{
+				pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
+
+				if (pAdjacentPlot != NULL)
+				{
+					pAdjacentPlot->updateRiverCrossing();
+					pAdjacentPlot->updateYield();
+				}
+			}
+
+			if (area() != NULL)
+			{
+				area()->changeNumRiverEdges(getHexRiverEdgeCount() - iOldEdges);
+			}
+
+			updateRiverSymbol(true, true);
+		}
+		return;
+	}
+
 	if ((isNOfRiver() != bNewValue) || (eRiverDir != m_eRiverWEDirection))
 	{
 		if (isNOfRiver() != bNewValue)
@@ -4180,6 +4449,22 @@ CvPlot* CvPlot::getInlandCorner() const
 	CvPlot* pRiverPlot = NULL; // will be a plot through whose SE corner we want the river to run
 	int aiShuffle[4];
 
+	if (isHexMap())
+	{
+		// (the hex map: the "SE corner" of a plot is its lower right corner, where it meets its
+		// east and south-east neighbours. This plot's top corner is the north-west plot's.)
+		shuffleArray(aiShuffle, 2, GC.getGameINLINE().getMapRand());
+		for (int iI = 0; iI < 2; ++iI)
+		{
+			pRiverPlot = ((aiShuffle[iI] == 0) ? GC.getMapINLINE().plotSorenINLINE(getX_INLINE(), getY_INLINE()) : plotDirection(getX_INLINE(), getY_INLINE(), DIRECTION_NORTHWEST));
+			if (pRiverPlot != NULL && !pRiverPlot->hasCoastAtSECorner())
+			{
+				return pRiverPlot;
+			}
+		}
+		return NULL;
+	}
+
 	shuffleArray(aiShuffle, 4, GC.getGameINLINE().getMapRand());
 
 	for (int iI = 0; iI < 4; ++iI)
@@ -4228,6 +4513,12 @@ bool CvPlot::hasCoastAtSECorner() const
 	if (pAdjacentPlot != NULL && pAdjacentPlot->isWater())
 	{
 		return true;
+	}
+
+	if (isHexMap())
+	{
+		// (three plots meet at a hex's corner: this one, the east and the south-east one)
+		return false;
 	}
 
 	pAdjacentPlot = plotDirection(getX_INLINE(), getY_INLINE(), DIRECTION_SOUTH);
@@ -6936,7 +7227,15 @@ void CvPlot::updateRiverCrossing(DirectionTypes eIndex)
 	bValid = false;
 	pPlot = plotDirection(getX_INLINE(), getY_INLINE(), eIndex);
 
-	if ((NULL == pPlot || !pPlot->isWater()) && !isWater())
+	if (isHexMap())
+	{
+		// (six sides, each with a river along it or not; no corners to cross)
+		if (hexmap::isSide(eIndex) && (NULL == pPlot || !pPlot->isWater()) && !isWater())
+		{
+			bValid = isHexRiverEdge(eIndex);
+		}
+	}
+	else if ((NULL == pPlot || !pPlot->isWater()) && !isWater())
 	{
 		switch (eIndex)
 		{
@@ -8319,6 +8618,12 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 		pArea->changeNumOwnedTiles(iChange);
 	}
 
+	if (isHexMap())
+	{
+		pArea->changeNumRiverEdges(iChange * getHexRiverEdgeCount());
+	}
+	else
+	{
 	if (isNOfRiver())
 	{
 		pArea->changeNumRiverEdges(iChange);
@@ -8326,6 +8631,7 @@ void CvPlot::processArea(CvArea* pArea, int iChange)
 	if (isWOfRiver())
 	{
 		pArea->changeNumRiverEdges(iChange);
+	}
 	}
 
 	if (getBonusType() != NO_BONUS)

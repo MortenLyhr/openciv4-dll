@@ -29,6 +29,8 @@ public:
 	DllExport void addRivers();														// Exposed to Python
 	void doRiver(CvPlot* pStartPlot, CardinalDirectionTypes eLastCardinalDirection=NO_CARDINALDIRECTION, CardinalDirectionTypes eOriginalCardinalDirection=NO_CARDINALDIRECTION, int iThisRiverID=-1);	// Exposed to Python
 	bool addRiver(CvPlot *pFreshWaterPlot);
+	bool doHexRiver(int iStartCorner, int iFromCorner); // (the hex map's rivers)
+	bool doHexRiverAtPlot(CvPlot* pPlot, bool bAlongPlot);
 	DllExport void addFeatures();													// Exposed to Python
 	DllExport void addBonuses();													// Exposed to Python
 	void addUniqueBonusType(BonusTypes eBonusType);				// Exposed to Python
