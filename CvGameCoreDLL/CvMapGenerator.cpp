@@ -236,6 +236,8 @@ bool CvMapGenerator::canPlaceGoodyAt(ImprovementTypes eImprovement, int iX, int 
 }
 
 
+namespace { void mendHexRivers(); }
+
 void CvMapGenerator::addGameElements()
 {
 	addRivers();
@@ -243,6 +245,12 @@ void CvMapGenerator::addGameElements()
 
 	addLakes();
 	gDLL->logMemState("CvMapGen after add lakes");
+
+	if (isHexMap())
+	{
+		// (a script's own rivers, laid for squares; some scripts lay them with their lakes)
+		mendHexRivers();
+	}
 
 	addFeatures();
 	gDLL->logMemState("CvMapGen after add features");
@@ -515,6 +523,117 @@ namespace
 		iCost += riverRand.get(10, "River Rand");
 
 		return iCost;
+	}
+}
+
+namespace
+{
+	int hexCornerRoot(std::vector<int>& aiGroup, int iCorner)
+	{
+		while (aiGroup[iCorner] != iCorner)
+		{
+			aiGroup[iCorner] = aiGroup[aiGroup[iCorner]];
+			iCorner = aiGroup[iCorner];
+		}
+		return iCorner;
+	}
+
+	// Mends the rivers a map script laid side by side with setWOfRiver / setNOfRiver, thinking of
+	// squares. On the hex map the east sides of plots one above the other do not touch (there is
+	// a slanted side between them), so such a river comes out as loose pieces that reach no water.
+	// For every river that reaches no water: where one of its ends is one side away from another
+	// river (or another piece), that side gets the river too. Rivers that reach water are left
+	// alone, so the rivers the game core lays itself (which always reach water) never change.
+	void mendHexRivers()
+	{
+		const int iNumCorners = GC.getMapINLINE().numPlotsINLINE() * 2;
+		std::vector<int> aiGroup(iNumCorners);
+		std::vector<int> aiSides(iNumCorners, 0);
+		std::vector<bool> abWet(iNumCorners, false); // (of a group's root)
+		bool bAny = false;
+
+		for (int iCorner = 0; iCorner < iNumCorners; iCorner++)
+		{
+			aiGroup[iCorner] = iCorner;
+		}
+		for (int iCorner = 0; iCorner < iNumCorners; iCorner++)
+		{
+			HexSide aSides[3];
+			hexCornerSides(iCorner, aSides);
+			for (int iI = 0; iI < 3; iI++)
+			{
+				if ((aSides[iI].pOwner != NULL) && aSides[iI].pOwner->isHexRiverEdge(aSides[iI].eSide))
+				{
+					aiSides[iCorner]++;
+					bAny = true;
+					if (aSides[iI].iToCorner != -1)
+					{
+						aiGroup[hexCornerRoot(aiGroup, iCorner)] = hexCornerRoot(aiGroup, aSides[iI].iToCorner);
+					}
+				}
+			}
+		}
+		if (!bAny)
+		{
+			return;
+		}
+		for (int iCorner = 0; iCorner < iNumCorners; iCorner++)
+		{
+			if (aiSides[iCorner] > 0)
+			{
+				CvPlot* apPlots[3];
+				hexCornerPlots(iCorner, apPlots);
+				for (int iI = 0; iI < 3; iI++)
+				{
+					if ((apPlots[iI] == NULL) || apPlots[iI]->isWater())
+					{
+						abWet[hexCornerRoot(aiGroup, iCorner)] = true;
+					}
+				}
+			}
+		}
+
+		bool bChanged = true;
+		while (bChanged)
+		{
+			bChanged = false;
+			for (int iCorner = 0; iCorner < iNumCorners; iCorner++)
+			{
+				if ((aiSides[iCorner] != 1) || abWet[hexCornerRoot(aiGroup, iCorner)])
+				{
+					continue;
+				}
+				HexSide aSides[3];
+				hexCornerSides(iCorner, aSides);
+				for (int iI = 0; iI < 3; iI++)
+				{
+					const int iNext = aSides[iI].iToCorner;
+					if ((aSides[iI].pOwner == NULL) || (iNext == -1) || (aiSides[iNext] == 0) || aSides[iI].pOwner->isHexRiverEdge(aSides[iI].eSide))
+					{
+						continue;
+					}
+					const int iRoot = hexCornerRoot(aiGroup, iCorner);
+					const int iNextRoot = hexCornerRoot(aiGroup, iNext);
+					if (iRoot == iNextRoot)
+					{
+						continue; // (no rings)
+					}
+					CvPlot* pAcross = plotDirection(aSides[iI].pOwner->getX_INLINE(), aSides[iI].pOwner->getY_INLINE(), aSides[iI].eSide);
+					if (aSides[iI].pOwner->isWater() || (pAcross == NULL) || pAcross->isWater())
+					{
+						continue;
+					}
+					aSides[iI].pOwner->setHexRiverEdge(aSides[iI].eSide, true, aSides[iI].bForward);
+					aiSides[iCorner]++;
+					aiSides[iNext]++;
+					const bool bWet = (abWet[iRoot] || abWet[iNextRoot]);
+					aiGroup[iRoot] = iNextRoot;
+					abWet[iNextRoot] = bWet;
+					bChanged = true;
+					break;
+				}
+			}
+		}
 	}
 }
 
