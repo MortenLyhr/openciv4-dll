@@ -4744,6 +4744,7 @@ int CvCity::cultureStrength(PlayerTypes ePlayer) const
 	int iI;
 
 	iStrength = 1;
+	int iNeighbours = 0;
 
 	iStrength += (getHighestPopulation() * 2);
 
@@ -4755,10 +4756,14 @@ int CvCity::cultureStrength(PlayerTypes ePlayer) const
 		{
 			if (pLoopPlot->getOwnerINLINE() == ePlayer)
 			{
-				iStrength += (GC.getGameINLINE().getCurrentEra() + 1);
+				iNeighbours++;
 			}
 		}
 	}
+
+	// (the hex map: a city has six neighbours where the square map has eight; each counts 8/6, so a
+	// city that is surrounded faces the same strength on both maps)
+	iStrength += ((GC.getGameINLINE().getCurrentEra() + 1) * (isHexMap() ? ((iNeighbours * 8) / 6) : iNeighbours));
 
 	iStrength *= std::max(0, (((GC.getDefineINT("REVOLT_TOTAL_CULTURE_MODIFIER") * (plot()->getCulture(ePlayer) - plot()->getCulture(getOwnerINLINE()) + 1)) / (plot()->getCulture(ePlayer) + 1)) + 100));
 	iStrength /= 100;

@@ -3210,9 +3210,11 @@ int CvUnitInfo::getMinAreaSize() const
 	return m_iMinAreaSize;
 }
 
-int CvUnitInfo::getMoves() const		
+int CvUnitInfo::getMoves() const
 {
-	return m_iMoves;
+	// (the hex map's correction for the units whose own job is exploring, 0 otherwise: CvHexMap.h.
+	// Here, so that the unit, its help, the Civilopedia and the AI's values all see the same moves)
+	return (m_iMoves + ((m_iDefaultUnitAIType == UNITAI_EXPLORE) ? hexmap::g_iExplorerMoves : 0));
 }
 
 int CvUnitInfo::getAirRange() const
