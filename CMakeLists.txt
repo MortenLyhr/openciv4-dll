@@ -42,6 +42,13 @@ endif()
 # CvTextScreens.cpp is not part of the original project (references a missing CvTextMgr.h).
 oc4_add_game_core(CvGameCoreDLL SOURCE_DIR CvGameCoreDLL EXCLUDE CvTextScreens.cpp PUBLIC_HEADERS STANDARD_FOR_SCOPE)
 
+# A test build that writes the game core's failed asserts to stderr (FAssert.h), for runs without a
+# window: configure a separate build folder with -DOC4_GAMECORE_ASSERTS=ON.
+option(OC4_GAMECORE_ASSERTS "The game core logs failed asserts to stderr" OFF)
+if(OC4_GAMECORE_ASSERTS)
+	target_compile_definitions(CvGameCoreDLL PRIVATE OC4_FASSERT_LOG)
+endif()
+
 # Profile-guided optimisation of the game core, driven by tools\pgo.cmd: GEN links an
 # instrumented DLL that counts what AI autoplay runs through, USE links the DLL optimised
 # with those counts. Only the link step differs, so switching modes relinks the DLL.
