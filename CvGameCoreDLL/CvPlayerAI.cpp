@@ -1660,7 +1660,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 	{
 		if (!AI_isPlotCitySite(pPlot))
 		{
-			for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+			for (iI = 0; iI < numCityPlots(); iI++)
 			{
 				pLoopPlot = plotCity(iX, iY, iI);
 				if (pLoopPlot != NULL)
@@ -1716,7 +1716,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 			return 0;
 		}
 
-		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		for (iI = 0; iI < numCityPlots(); iI++)
 		{
 			pLoopPlot = plotCity(iX, iY, iI);
 
@@ -1729,7 +1729,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 
 	iOwnedTiles = 0;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = plotCity(iX, iY, iI);
 
@@ -1746,14 +1746,14 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
         }
 	}
 
-	if (iOwnedTiles > (NUM_CITY_PLOTS / 3))
+	if (iOwnedTiles > (numCityPlots() / 3))
 	{
 		return 0;
 	}
 
 	iBadTile = 0;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = plotCity(iX, iY, iI);
 
@@ -1791,11 +1791,11 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 
 	if (!bStartingLoc)
 	{
-		if ((iBadTile > (NUM_CITY_PLOTS / 2)) || (pArea->getNumTiles() <= 2))
+		if ((iBadTile > (numCityPlots() / 2)) || (pArea->getNumTiles() <= 2))
 		{
 			bHasGoodBonus = false;
 
-			for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+			for (iI = 0; iI < numCityPlots(); iI++)
 			{
 				pLoopPlot = plotCity(iX, iY, iI);
 
@@ -1859,7 +1859,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
     
     int iYieldLostHere = 0;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = plotCity(iX, iY, iI);
 
@@ -2123,7 +2123,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 
 	iValue += std::max(0, iResourceValue);
 
-	if (iTakenTiles > (NUM_CITY_PLOTS / 3) && iResourceValue < 250)
+	if (iTakenTiles > (numCityPlots() / 3) && iResourceValue < 250)
 	{
 		return 0;
 	}
@@ -2233,7 +2233,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 		
 		int iWaterCount = 0;
 		
-		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		for (iI = 0; iI < numCityPlots(); iI++)
 		{
 		    pLoopPlot = plotCity(iX, iY, iI);
             
@@ -2251,13 +2251,13 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 		}
 		iWaterCount /= 2;
 		
-		int iLandCount = (NUM_CITY_PLOTS - iWaterCount);
+		int iLandCount = (numCityPlots() - iWaterCount);
 		
-		if (iLandCount < (NUM_CITY_PLOTS / 2))
+		if (iLandCount < (numCityPlots() / 2))
 		{
 		    //discourage very water-heavy starts.
 		    iValue *= 1 + iLandCount;
-		    iValue /= (1 + (NUM_CITY_PLOTS / 2));
+		    iValue /= (1 + (numCityPlots() / 2));
 		}
 	}
 
@@ -2468,13 +2468,13 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 		iValue /= (1 + iDeadLockCount);
 	}
 
-	iValue /= (std::max(0, (iBadTile - (NUM_CITY_PLOTS / 4))) + 3);
+	iValue /= (std::max(0, (iBadTile - (numCityPlots() / 4))) + 3);
 
 	if (bStartingLoc)
 	{
 		iDifferentAreaTile = 0;
 
-		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		for (iI = 0; iI < numCityPlots(); iI++)
 		{
 			pLoopPlot = plotCity(iX, iY, iI);
 
@@ -2484,7 +2484,7 @@ int CvPlayerAI::AI_foundValue(int iX, int iY, int iMinRivalRange, bool bStarting
 			}
 		}
 
-		iValue /= (std::max(0, (iDifferentAreaTile - ((NUM_CITY_PLOTS * 2) / 3))) + 2);
+		iValue /= (std::max(0, (iDifferentAreaTile - ((numCityPlots() * 2) / 3))) + 2);
 	}
 
 	return std::max(1, iValue);
@@ -2590,7 +2590,7 @@ int CvPlayerAI::AI_targetCityValue(CvCity* pCity, bool bRandomize, bool bIgnoreA
 	iValue += AI_adjacentPotentialAttackers(pCity->plot());
 	}
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = plotCity(pCity->getX_INLINE(), pCity->getY_INLINE(), iI);
 
@@ -6972,7 +6972,7 @@ int CvPlayerAI::AI_cityTradeVal(CvCity* pCity) const
 
 	iValue += (((((pCity->getPopulation() * 50) + GC.getGameINLINE().getElapsedGameTurns() + 100) * 4) * pCity->plot()->calculateCulturePercent(pCity->getOwnerINLINE())) / 100);
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = plotCity(pCity->getX_INLINE(), pCity->getY_INLINE(), iI);
 
@@ -11224,7 +11224,7 @@ void CvPlayerAI::AI_doDiplo()
 													iCount = 0;
 													iPossibleCount = 0;
 
-													for (iJ = 0; iJ < NUM_CITY_PLOTS; iJ++)
+													for (iJ = 0; iJ < numCityPlots(); iJ++)
 													{
 														pLoopPlot = plotCity(pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE(), iJ);
 
@@ -14418,7 +14418,7 @@ int CvPlayerAI::AI_countDeadlockedBonuses(CvPlot* pPlot) const
                             bool bNeverFound = true;
                             //potentially blockable resource
                             //look for a city site within a city radius
-                            for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+                            for (iI = 0; iI < numCityPlots(); iI++)
                             {
                                 pLoopPlot2 = plotCity(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), iI);
                                 if (pLoopPlot2 != NULL)
@@ -14775,7 +14775,7 @@ void CvPlayerAI::AI_calculateAverages() const
 	
 	for (pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 	{
-		iPopulation = std::max(pLoopCity->getPopulation(), NUM_CITY_PLOTS);
+		iPopulation = std::max(pLoopCity->getPopulation(), numCityPlots());
 		iTotalPopulation += iPopulation;
 			
 		for (iI = 0; iI < NUM_YIELD_TYPES; iI++)
@@ -15438,7 +15438,7 @@ bool CvPlayerAI::AI_advancedStartPlaceCity(CvPlot* pPlot)
 	pCity->AI_updateBestBuild();
 	
 	int iPlotsImproved = 0;
-	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (int iI = 0; iI < numCityPlots(); iI++)
 	{
 		if (iI != CITY_HOME_PLOT)
 		{
@@ -15460,7 +15460,7 @@ bool CvPlayerAI::AI_advancedStartPlaceCity(CvPlot* pPlot)
 		CvPlot* pBestPlot;
 		ImprovementTypes eBestImprovement = NO_IMPROVEMENT;
 		int iBestValue = 0;
-		for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		for (int iI = 0; iI < numCityPlots(); iI++)
 		{
 			int iValue = pCity->AI_getBestBuildValue(iI);
 			if (iValue > iBestValue)
@@ -16180,7 +16180,7 @@ void CvPlayerAI::AI_updateCitySites(int iMinFoundValueThreshold, int iMaxSites) 
 				{
 					if (!AI_isPlotCitySite(pLoopPlot))
 					{
-						iValue *= std::min(NUM_CITY_PLOTS * 2, pLoopPlot->area()->getNumUnownedTiles());					
+						iValue *= std::min(numCityPlots() * 2, pLoopPlot->area()->getNumUnownedTiles());					
 
 						if (iValue > iBestFoundValue)
 						{

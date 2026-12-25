@@ -98,6 +98,11 @@ void CvUnit::init(int iID, UnitTypes eUnit, UnitAITypes eUnitAI, PlayerTypes eOw
 		m_eFacingDirection = DIRECTION_SOUTH;
 	else
 		m_eFacingDirection = eFacingDirection;
+	if (isHexMap())
+	{
+		// (a hex has no north or south side to face)
+		m_eFacingDirection = (DirectionTypes)hexmap::nearestSide(m_eFacingDirection);
+	}
 
 	//--------------------------------
 	// Init containers
@@ -329,7 +334,7 @@ void CvUnit::reset(int iID, UnitTypes eUnit, PlayerTypes eOwner, bool bConstruct
 	m_iUpgradeDiscount = 0;
 	m_iExperiencePercent = 0;
 	m_iKamikazePercent = 0;
-	m_eFacingDirection = DIRECTION_SOUTH;
+	m_eFacingDirection = (isHexMap() ? DIRECTION_SOUTHEAST : DIRECTION_SOUTH);
 	m_iImmobileTimer = 0;
 
 	m_bMadeAttack = false;
@@ -1280,6 +1285,19 @@ void CvUnit::updateCombat(bool bQuick)
 				DirectionTypes directionType = directionXY(plot(), pPlot);
 				//								N			NE				E				SE					S				SW					W				NW
 				NiPoint2 directions[8] = {NiPoint2(0, 1), NiPoint2(1, 1), NiPoint2(1, 0), NiPoint2(1, -1), NiPoint2(0, -1), NiPoint2(-1, -1), NiPoint2(-1, 0), NiPoint2(-1, 1)};
+				if (isHexMap())
+				{
+					// (six sides, 60 degrees apart; anything else points along the way to the plot)
+					if (directionType == NO_DIRECTION)
+					{
+						directionType = estimateDirection(plot(), pPlot);
+					}
+					if (directionType == NO_DIRECTION)
+					{
+						directionType = DIRECTION_EAST;
+					}
+					directions[directionType] = NiPoint2(sinf(directionAngle(directionType)), cosf(directionAngle(directionType)));
+				}
 				NiPoint3 attackDirection = NiPoint3(directions[directionType].x, directions[directionType].y, 0);
 				float plotSize = GC.getPLOT_SIZE();
 				NiPoint3 lookAtPoint(plot()->getPoint().x + plotSize / 2 * attackDirection.x, plot()->getPoint().y + plotSize / 2 * attackDirection.y, (plot()->getPoint().z + pPlot->getPoint().z) / 2);
@@ -2651,6 +2669,19 @@ void CvUnit::attackForDamage(CvUnit *pDefender, int attackerDamageChange, int de
 			DirectionTypes directionType = directionXY(plot(), pPlot);
 			//								N			NE				E				SE					S				SW					W				NW
 			NiPoint2 directions[8] = {NiPoint2(0, 1), NiPoint2(1, 1), NiPoint2(1, 0), NiPoint2(1, -1), NiPoint2(0, -1), NiPoint2(-1, -1), NiPoint2(-1, 0), NiPoint2(-1, 1)};
+				if (isHexMap())
+				{
+					// (six sides, 60 degrees apart; anything else points along the way to the plot)
+					if (directionType == NO_DIRECTION)
+					{
+						directionType = estimateDirection(plot(), pPlot);
+					}
+					if (directionType == NO_DIRECTION)
+					{
+						directionType = DIRECTION_EAST;
+					}
+					directions[directionType] = NiPoint2(sinf(directionAngle(directionType)), cosf(directionAngle(directionType)));
+				}
 			NiPoint3 attackDirection = NiPoint3(directions[directionType].x, directions[directionType].y, 0);
 			float plotSize = GC.getPLOT_SIZE();
 			NiPoint3 lookAtPoint(plot()->getPoint().x + plotSize / 2 * attackDirection.x, plot()->getPoint().y + plotSize / 2 * attackDirection.y, (plot()->getPoint().z + pPlot->getPoint().z) / 2);
@@ -10361,14 +10392,14 @@ void CvUnit::setFacingDirection(DirectionTypes eFacingDirection)
 void CvUnit::rotateFacingDirectionClockwise()
 {
 	//change direction
-	DirectionTypes eNewDirection = (DirectionTypes) ((m_eFacingDirection + 1) % NUM_DIRECTION_TYPES);
+	DirectionTypes eNewDirection = (isHexMap() ? turnRightDirection(m_eFacingDirection) : (DirectionTypes) ((m_eFacingDirection + 1) % NUM_DIRECTION_TYPES));
 	setFacingDirection(eNewDirection);
 }
 
 void CvUnit::rotateFacingDirectionCounterClockwise()
 {
 	//change direction
-	DirectionTypes eNewDirection = (DirectionTypes) ((m_eFacingDirection + NUM_DIRECTION_TYPES - 1) % NUM_DIRECTION_TYPES);
+	DirectionTypes eNewDirection = (isHexMap() ? turnLeftDirection(m_eFacingDirection) : (DirectionTypes) ((m_eFacingDirection + NUM_DIRECTION_TYPES - 1) % NUM_DIRECTION_TYPES));
 	setFacingDirection(eNewDirection);
 }
 

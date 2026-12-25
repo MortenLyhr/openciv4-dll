@@ -802,7 +802,7 @@ bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* 
 	
 	for (int iPass = 0; iPass < 2; iPass++)
 	{
-		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		for (iI = 0; iI < numCityPlots(); iI++)
 		{
 			CvPlot* pLoopPlot = plotCity(pCity->getX_INLINE(), pCity->getY_INLINE(), iI);
 
@@ -1324,7 +1324,7 @@ void CvUnitAI::AI_workerMove()
 //	if (pCity != NULL)
 //	{
 //		bool bMoreBuilds = false;
-//		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+//		for (iI = 0; iI < numCityPlots(); iI++)
 //		{
 //			CvPlot* pLoopPlot = plotCity(getX_INLINE(), getY_INLINE(), iI);
 //			if ((iI != CITY_HOME_PLOT) && (pLoopPlot != NULL))

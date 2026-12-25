@@ -9,6 +9,7 @@
 //#include "CvStructs.h"
 #include "CvGlobals.h"
 #include "CvMap.h"
+#include "CvHexMap.h"
 
 #ifndef _USRDLL
 // use non inline functions when not in the dll
@@ -141,10 +142,34 @@ inline int dyWrap(int iDY)																													// Exposed to Python
 // 4 | 4 | 3 | 3 | 3 | 4 | 4
 //
 // Returns the distance between plots according to the pattern above...
+// The hex map's distance: steps between two plots, the short way round on a wrapping map.
+inline int hexPlotDistance(int iX1, int iY1, int iX2, int iY2)
+{
+	const int iDX = dxWrap(iX2 - iX1);
+	const int iDY = dyWrap(iY2 - iY1);
+	int iDistance = hexmap::distance(iDX, iDY, iY1);
+	if (GC.getMapINLINE().isWrapXINLINE())
+	{
+		// (odd rows stand half a plot east, so the other way round can be the shorter one when
+		// the plots are half a map apart)
+		const int iWidth = GC.getMapINLINE().getGridWidthINLINE();
+		if ((2 * abs(iDX) + 1) >= iWidth)
+		{
+			iDistance = std::min(iDistance, hexmap::distance(((iDX > 0) ? (iDX - iWidth) : (iDX + iWidth)), iDY, iY1));
+		}
+	}
+	return iDistance;
+}
+
 inline int plotDistance(int iX1, int iY1, int iX2, int iY2)													// Exposed to Python
 {
 	int iDX;
 	int iDY;
+
+	if (isHexMap())
+	{
+		return hexPlotDistance(iX1, iY1, iX2, iY2);
+	}
 
 	iDX = xDistance(iX1, iX2);
 	iDY = yDistance(iY1, iY2);
@@ -169,7 +194,31 @@ inline int plotDistance(int iX1, int iY1, int iX2, int iY2)													// Expos
 // Returns the distance between plots according to the pattern above...
 inline int stepDistance(int iX1, int iY1, int iX2, int iY2)													// Exposed to Python
 {
+	if (isHexMap())
+	{
+		return hexPlotDistance(iX1, iY1, iX2, iY2);
+	}
 	return std::max(xDistance(iX1, iX2), yDistance(iY1, iY2));
+}
+
+// The distance of the plot (iDX, iDY) columns and rows away from a plot in row iY (what
+// plotDistance(0, 0, iDX, iDY) gives on the square map; on the hex map the row decides).
+inline int plotDistanceXY(int iY, int iDX, int iDY)
+{
+	if (isHexMap())
+	{
+		return hexmap::distance(iDX, iDY, iY);
+	}
+	return (std::max(abs(iDX), abs(iDY)) + (std::min(abs(iDX), abs(iDY)) / 2));
+}
+
+inline int stepDistanceXY(int iY, int iDX, int iDY)
+{
+	if (isHexMap())
+	{
+		return hexmap::distance(iDX, iDY, iY);
+	}
+	return std::max(abs(iDX), abs(iDY));
 }
 
 inline CvPlot* plotDirection(int iX, int iY, DirectionTypes eDirection)							// Exposed to Python
@@ -178,24 +227,83 @@ inline CvPlot* plotDirection(int iX, int iY, DirectionTypes eDirection)							//
 	{
 		return GC.getMapINLINE().plotINLINE(iX, iY);
 	}
+	else if (isHexMap())
+	{
+		// (north and south lead nowhere)
+		int iDX, iDY;
+		if (!hexmap::step(eDirection, iY, iDX, iDY))
+		{
+			return NULL;
+		}
+		return GC.getMapINLINE().plotINLINE((iX + iDX), (iY + iDY));
+	}
 	else
 	{
 		return GC.getMapINLINE().plotINLINE((iX + GC.getPlotDirectionX()[eDirection]), (iY + GC.getPlotDirectionY()[eDirection]));
 	}
 }
 
+// On the hex map the four cardinal directions are no set of neighbours: east and west are, north
+// and south give no plot. Rules that mean "the plots this one shares a side with" loop over
+// numSideDirections() / sideDirection() below instead.
 inline CvPlot* plotCardinalDirection(int iX, int iY, CardinalDirectionTypes eCardinalDirection)	// Exposed to Python
 {
+	if (isHexMap())
+	{
+		switch (eCardinalDirection)
+		{
+		case CARDINALDIRECTION_EAST: return GC.getMapINLINE().plotINLINE((iX + 1), iY);
+		case CARDINALDIRECTION_WEST: return GC.getMapINLINE().plotINLINE((iX - 1), iY);
+		default: return NULL;
+		}
+	}
 	return GC.getMapINLINE().plotINLINE((iX + GC.getPlotCardinalDirectionX()[eCardinalDirection]), (iY + GC.getPlotCardinalDirectionY()[eCardinalDirection]));
 }
 
+// The plots a plot shares a side with: four on the square map (N, E, S, W, the cardinal
+// directions in their order), six on the hex map (NE, E, SE, SW, W, NW).
+inline int numSideDirections()
+{
+	return (isHexMap() ? hexmap::NUM_SIDES : NUM_CARDINALDIRECTION_TYPES);
+}
+
+inline DirectionTypes sideDirection(int iIndex)
+{
+	if (isHexMap())
+	{
+		return (DirectionTypes)hexmap::SIDES[iIndex];
+	}
+	return (DirectionTypes)(iIndex * 2); // DIRECTION_NORTH, _EAST, _SOUTH, _WEST
+}
+
+inline CvPlot* plotSide(int iX, int iY, int iIndex)
+{
+	return plotDirection(iX, iY, sideDirection(iIndex));
+}
+
+// The plot (iDX, iDY) columns and rows away. On the hex map only when it is no further than
+// max(|iDX|, |iDY|) steps: a loop over the square -r..r then visits the hex disk of radius r,
+// each plot once.
 inline CvPlot* plotXY(int iX, int iY, int iDX, int iDY)																// Exposed to Python
 {
+	if (isHexMap())
+	{
+		if (hexmap::distance(iDX, iDY, iY) > std::max(abs(iDX), abs(iDY)))
+		{
+			return NULL;
+		}
+	}
 	return GC.getMapINLINE().plotINLINE((iX + iDX), (iY + iDY));
 }
 
+// Without the row the hex map's direction is not known: this form takes the first plot to stand
+// in an even row there. Use the plot form.
 inline DirectionTypes directionXY(int iDX, int iDY)																		// Exposed to Python
 {
+	if (isHexMap())
+	{
+		return (DirectionTypes)hexmap::direction(iDX, iDY, 0);
+	}
 	if ((abs(iDX) > DIRECTION_RADIUS) || (abs(iDY) > DIRECTION_RADIUS))
 	{
 		return NO_DIRECTION;
@@ -208,11 +316,25 @@ inline DirectionTypes directionXY(int iDX, int iDY)																		// Exposed 
 
 inline DirectionTypes directionXY(const CvPlot* pFromPlot, const CvPlot* pToPlot)			// Exposed to Python
 {
+	if (isHexMap())
+	{
+		const int iDY = dyWrap(pToPlot->getY_INLINE() - pFromPlot->getY_INLINE());
+		const int iDX = pToPlot->getX_INLINE() - pFromPlot->getX_INLINE();
+		int iDirection = hexmap::direction(dxWrap(iDX), iDY, pFromPlot->getY_INLINE());
+		if ((iDirection == -1) && GC.getMapINLINE().isWrapXINLINE())
+		{
+			// (on a map two or three plots wide the neighbour may be the other way round)
+			const int iWidth = GC.getMapINLINE().getGridWidthINLINE();
+			iDirection = hexmap::direction(((iDX > 0) ? (iDX - iWidth) : (iDX + iWidth)), iDY, pFromPlot->getY_INLINE());
+		}
+		return (DirectionTypes)iDirection;
+	}
 	return directionXY(dxWrap(pToPlot->getX_INLINE() - pFromPlot->getX_INLINE()), dyWrap(pToPlot->getY_INLINE() - pFromPlot->getY_INLINE()));
 }
 
 CvPlot* plotCity(int iX, int iY, int iIndex);																			// Exposed to Python
-int plotCityXY(int iDX, int iDY);																									// Exposed to Python
+int plotCityXY(int iDX, int iDY);
+int plotCityXY(int iY, int iDX, int iDY); // the hex map needs the city's row																									// Exposed to Python
 int plotCityXY(const CvCity* pCity, const CvPlot* pPlot);													// Exposed to Python
 
 CardinalDirectionTypes getOppositeCardinalDirection(CardinalDirectionTypes eDir);	// Exposed to Python 
@@ -221,6 +343,9 @@ DllExport bool isCardinalDirection(DirectionTypes eDirection);															// 
 DllExport DirectionTypes estimateDirection(int iDX, int iDY);																// Exposed to Python
 DllExport DirectionTypes estimateDirection(const CvPlot* pFromPlot, const CvPlot* pToPlot);
 DllExport float directionAngle(DirectionTypes eDirection);
+DirectionTypes getOppositeDirection(DirectionTypes eDirection);
+DirectionTypes turnRightDirection(DirectionTypes eDirection); // one neighbour clockwise (hex: one of six)
+DirectionTypes turnLeftDirection(DirectionTypes eDirection);
 
 DllExport bool atWar(TeamTypes eTeamA, TeamTypes eTeamB);												// Exposed to Python
 bool isPotentialEnemy(TeamTypes eOurTeam, TeamTypes eTheirTeam);			// Exposed to Python

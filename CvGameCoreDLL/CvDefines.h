@@ -54,6 +54,7 @@
 #define CITY_HOME_PLOT												(0)
 #define CITY_PLOTS_RADIUS											(2)
 #define CITY_PLOTS_DIAMETER										((CITY_PLOTS_RADIUS*2) + 1)
+#include "CvHexMap.h" // numCityPlots(): the plots a city has (19 of the 21 slots on the hex map)
 
 #define GAME_NAME															("Game")
 

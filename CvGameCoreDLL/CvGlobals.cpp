@@ -19,6 +19,7 @@
 #include "FProfiler.h"
 #include "FVariableSystem.h"
 #include "CvInitCore.h"
+#include "CvHexMap.h"
 
 #define COPY(dst, src, typeName) \
 	{ \
@@ -630,6 +631,10 @@ int* CvGlobals::getCityPlotY()
 
 int* CvGlobals::getCityPlotPriority()
 {
+	if (isHexMap())
+	{
+		return const_cast<int*>(hexmap::CITY_PLOT_PRIORITY);
+	}
 	return m_aiCityPlotPriority;
 }
 
@@ -2579,6 +2584,9 @@ FVariableSystem* CvGlobals::getDefinesVarSystem()
 
 void CvGlobals::cacheGlobals()
 {
+	// The Hex Map mod's switch (CvHexMap.h). A missing define reads 0: the square map.
+	setHexMap(getDefineINT("HEX_MAP") != 0);
+
 	m_iMOVE_DENOMINATOR = getDefineINT("MOVE_DENOMINATOR");
 	m_iNUM_UNIT_PREREQ_OR_BONUSES = getDefineINT("NUM_UNIT_PREREQ_OR_BONUSES");
 	m_iNUM_BUILDING_PREREQ_OR_BONUSES = getDefineINT("NUM_BUILDING_PREREQ_OR_BONUSES");
@@ -3103,7 +3111,8 @@ int CvGlobals::getINVALID_PLOT_COORD()
 
 int CvGlobals::getNUM_CITY_PLOTS()
 {
-	return NUM_CITY_PLOTS;
+	// (Python's and the host's loops over a city's plots: 19 on the hex map)
+	return numCityPlots();
 }
 
 int CvGlobals::getCITY_HOME_PLOT()

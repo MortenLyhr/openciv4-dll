@@ -30,11 +30,31 @@
 #define PATH_DAMAGE_WEIGHT										(500)
 CvPlot* plotCity(int iX, int iY, int iIndex)
 {
+	if (isHexMap())
+	{
+		// (19 plots in the 21 slots: the last two are never plots)
+		int iDX, iDY;
+		if (!hexmap::cityPlot(iIndex, iY, iDX, iDY))
+		{
+			return NULL;
+		}
+		return GC.getMapINLINE().plotINLINE((iX + iDX), (iY + iDY));
+	}
 	return GC.getMapINLINE().plotINLINE((iX + GC.getCityPlotX()[iIndex]), (iY + GC.getCityPlotY()[iIndex]));
 }
 
+// Without the city's row the hex map's answer is not known: this form takes an even row there.
 int plotCityXY(int iDX, int iDY)
 {
+	return plotCityXY(0, iDX, iDY);
+}
+
+int plotCityXY(int iY, int iDX, int iDY)
+{
+	if (isHexMap())
+	{
+		return hexmap::cityPlotIndex(iDX, iDY, iY);
+	}
 	if ((abs(iDX) > CITY_PLOTS_RADIUS) || (abs(iDY) > CITY_PLOTS_RADIUS))
 	{
 		return -1;
@@ -47,12 +67,35 @@ int plotCityXY(int iDX, int iDY)
 
 int plotCityXY(const CvCity* pCity, const CvPlot* pPlot)
 {
-	return plotCityXY(dxWrap(pPlot->getX_INLINE() - pCity->getX_INLINE()), dyWrap(pPlot->getY_INLINE() - pCity->getY_INLINE()));
+	return plotCityXY(pCity->getY_INLINE(), dxWrap(pPlot->getX_INLINE() - pCity->getX_INLINE()), dyWrap(pPlot->getY_INLINE() - pCity->getY_INLINE()));
 }
 
 CardinalDirectionTypes getOppositeCardinalDirection(CardinalDirectionTypes eDir)
 {
 	return (CardinalDirectionTypes)((eDir + 2) % NUM_CARDINALDIRECTION_TYPES);
+}
+
+DirectionTypes getOppositeDirection(DirectionTypes eDirection)
+{
+	return ((eDirection == NO_DIRECTION) ? NO_DIRECTION : (DirectionTypes)((eDirection + 4) % NUM_DIRECTION_TYPES));
+}
+
+DirectionTypes turnRightDirection(DirectionTypes eDirection)
+{
+	if (isHexMap())
+	{
+		return (DirectionTypes)hexmap::turnRight(eDirection);
+	}
+	return GC.getTurnRightDirection(eDirection);
+}
+
+DirectionTypes turnLeftDirection(DirectionTypes eDirection)
+{
+	if (isHexMap())
+	{
+		return (DirectionTypes)hexmap::turnLeft(eDirection);
+	}
+	return GC.getTurnLeftDirection(eDirection);
 }
 
 DirectionTypes cardinalDirectionToDirection(CardinalDirectionTypes eCard)
@@ -71,8 +114,13 @@ DirectionTypes cardinalDirectionToDirection(CardinalDirectionTypes eCard)
 	return NO_DIRECTION;
 }
 
+// On the hex map every neighbour shares a side, so all six directions count ("not diagonal").
 bool isCardinalDirection(DirectionTypes eDirection)
 {
+	if (isHexMap())
+	{
+		return hexmap::isSide(eDirection);
+	}
 	switch( eDirection )
 	{
 	case DIRECTION_EAST:
@@ -84,8 +132,14 @@ bool isCardinalDirection(DirectionTypes eDirection)
 	return false;
 }
 
+// Without the row the hex map's answer is only near: this form takes an even row there. Use the
+// plot form.
 DirectionTypes estimateDirection(int iDX, int iDY)
 {
+	if (isHexMap())
+	{
+		return (DirectionTypes)hexmap::estimate(iDX, iDY, 0);
+	}
 	const int displacementSize = 8;
 	static float sqrt2 = 1 / sqrt(2.0f);
 	//													N			NE			E			SE				S			SW				W			NW
@@ -107,12 +161,21 @@ DirectionTypes estimateDirection(int iDX, int iDY)
 
 DirectionTypes estimateDirection(const CvPlot* pFromPlot, const CvPlot* pToPlot)
 {
+	if (isHexMap())
+	{
+		return (DirectionTypes)hexmap::estimate(dxWrap(pToPlot->getX_INLINE() - pFromPlot->getX_INLINE()), dyWrap(pToPlot->getY_INLINE() - pFromPlot->getY_INLINE()), pFromPlot->getY_INLINE());
+	}
 	return estimateDirection(dxWrap(pToPlot->getX_INLINE() - pFromPlot->getX_INLINE()), dyWrap(pToPlot->getY_INLINE() - pFromPlot->getY_INLINE()));
 }
 
 
 float directionAngle( DirectionTypes eDirection )
 {
+	if (isHexMap())
+	{
+		// (the six sides are 60 degrees apart)
+		return fM_PI * hexmap::sideDegrees(eDirection) / 180.0f;
+	}
 	switch( eDirection )
 	{
 	case DIRECTION_NORTHEAST:	return fM_PI * 0.25f;
@@ -1466,7 +1529,8 @@ int pathCost(FAStarNode* parent, FAStarNode* node, int data, const void* pointer
 
 	iWorstCost += PATH_STEP_WEIGHT;
 
-	if ((pFromPlot->getX_INLINE() != pToPlot->getX_INLINE()) && (pFromPlot->getY_INLINE() != pToPlot->getY_INLINE()))
+	// (the hex map has no diagonal steps: every step is as straight as another)
+	if (!isHexMap() && (pFromPlot->getX_INLINE() != pToPlot->getX_INLINE()) && (pFromPlot->getY_INLINE() != pToPlot->getY_INLINE()))
 	{
 		iWorstCost += PATH_STRAIGHT_WEIGHT;
 	}
@@ -1499,7 +1563,8 @@ int pathValid(FAStarNode* parent, FAStarNode* node, int data, const void* pointe
 	pSelectionGroup = ((CvSelectionGroup *)pointer);
 
 	// XXX might want to take this out...
-	if (pSelectionGroup->getDomainType() == DOMAIN_SEA)
+	// (no corner to cut on the hex map: neighbours share a side)
+	if (!isHexMap() && pSelectionGroup->getDomainType() == DOMAIN_SEA)
 	{
 		if (pFromPlot->isWater() && pToPlot->isWater())
 		{

@@ -700,7 +700,7 @@ void CvCity::kill(bool bUpdatePlotGroups)
 
 	pPlot = plot();
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = getCityIndexPlot(iI);
 
@@ -888,7 +888,7 @@ void CvCity::doTurn()
 
 	if (!isDisorder())
 	{
-		for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+		for (iI = 0; iI < numCityPlots(); iI++)
 		{
 			pLoopPlot = getCityIndexPlot(iI);
 
@@ -975,7 +975,7 @@ void CvCity::doTurn()
 
 			iCount = 0;
 
-			for (iJ = 0; iJ < NUM_CITY_PLOTS; iJ++)
+			for (iJ = 0; iJ < numCityPlots(); iJ++)
 			{
 				if (isWorkingPlot(iJ))
 				{
@@ -1064,7 +1064,7 @@ bool CvCity::canBeSelected() const
 
 void CvCity::updateSelectedCity(bool bTestProduction)
 {
-	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (int iI = 0; iI < numCityPlots(); iI++)
 	{
 		CvPlot* pLoopPlot = getCityIndexPlot(iI);
 		if (pLoopPlot != NULL)
@@ -1088,7 +1088,7 @@ void CvCity::updateYield()
 	CvPlot* pLoopPlot;
 	int iI;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = getCityIndexPlot(iI);
 
@@ -1332,7 +1332,7 @@ void CvCity::verifyWorkingPlots()
 {
 	int iI;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		verifyWorkingPlot(iI);
 	}
@@ -1360,7 +1360,7 @@ int CvCity::countNumImprovedPlots(ImprovementTypes eImprovement, bool bPotential
 
 	iCount = 0;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = getCityIndexPlot(iI);
 
@@ -1396,7 +1396,7 @@ int CvCity::countNumWaterPlots() const
 
 	iCount = 0;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = getCityIndexPlot(iI);
 
@@ -1419,7 +1419,7 @@ int CvCity::countNumRiverPlots() const
 {
 	int iCount = 0;
 
-	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (int iI = 0; iI < numCityPlots(); iI++)
 	{
 		CvPlot* pLoopPlot = getCityIndexPlot(iI);
 
@@ -5751,7 +5751,7 @@ void CvCity::updateFeatureHealth()
 	iNewGoodHealth = 0;
 	iNewBadHealth = 0;
 
-	for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (iI = 0; iI < numCityPlots(); iI++)
 	{
 		pLoopPlot = getCityIndexPlot(iI);
 
@@ -6197,7 +6197,7 @@ void CvCity::updateFeatureHappiness()
 	int iNewFeatureGoodHappiness = 0;
 	int iNewFeatureBadHappiness = 0;
 
-	for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+	for (int iI = 0; iI < numCityPlots(); iI++)
 	{
 		CvPlot* pLoopPlot = getCityIndexPlot(iI);
 
@@ -8803,7 +8803,7 @@ void CvCity::setRevealed(TeamTypes eIndex, bool bNewValue)
 
 		if (eIndex == GC.getGameINLINE().getActiveTeam())
 		{
-			for (iI = 0; iI < NUM_CITY_PLOTS; iI++)
+			for (iI = 0; iI < numCityPlots(); iI++)
 			{
 				pLoopPlot = getCityIndexPlot(iI);
 
@@ -9442,7 +9442,7 @@ void CvCity::alterSpecialistCount(SpecialistTypes eIndex, int iChange)
 						else
 						{
 							int iNumCanWorkPlots = 0;
-							for (int iI = 0; iI < NUM_CITY_PLOTS; iI++)
+							for (int iI = 0; iI < numCityPlots(); iI++)
 							{
 								if (iI != CITY_HOME_PLOT)
 								{
@@ -12724,7 +12724,7 @@ bool CvCity::canApplyEvent(EventTypes eEvent, const EventTriggeredData& kTrigger
 	if (kEvent.getMinPillage() > 0)
 	{
 		int iNumImprovements = 0;
-		for (int i = 0; i < NUM_CITY_PLOTS; ++i)
+		for (int i = 0; i < numCityPlots(); ++i)
 		{
 			if (CITY_HOME_PLOT != i)
 			{
@@ -12810,10 +12810,10 @@ void CvCity::applyEvent(EventTypes eEvent, const EventTriggeredData& kTriggeredD
 			int iNumPillaged = 0;
 			for (int i = 0; i < iNumPillage; ++i)
 			{
-				int iRandOffset = GC.getGameINLINE().getSorenRandNum(NUM_CITY_PLOTS, "Pick event pillage plot");
-				for (int j = 0; j < NUM_CITY_PLOTS; ++j)
+				int iRandOffset = GC.getGameINLINE().getSorenRandNum(numCityPlots(), "Pick event pillage plot");
+				for (int j = 0; j < numCityPlots(); ++j)
 				{
-					int iPlot = (j + iRandOffset) % NUM_CITY_PLOTS;
+					int iPlot = (j + iRandOffset) % numCityPlots();
 					if (CITY_HOME_PLOT != iPlot)
 					{
 						CvPlot* pPlot = getCityIndexPlot(iPlot);
@@ -13445,7 +13445,7 @@ PlayerTypes CvCity::getLiberationPlayer(bool bConquest) const
 			return NO_PLAYER;
 		}
 
-		for (int iPlot = 0; iPlot < NUM_CITY_PLOTS; ++iPlot)
+		for (int iPlot = 0; iPlot < numCityPlots(); ++iPlot)
 		{
 			CvPlot* pLoopPlot = ::plotCity(getX_INLINE(), getY_INLINE(), iPlot);
 
@@ -13466,7 +13466,7 @@ int CvCity::getBestYieldAvailable(YieldTypes eYield) const
 {
 	int iBestYieldAvailable = 0;
 
-	for (int iJ = 0; iJ < NUM_CITY_PLOTS; ++iJ)
+	for (int iJ = 0; iJ < numCityPlots(); ++iJ)
 	{
 		if (iJ != CITY_HOME_PLOT)
 		{
