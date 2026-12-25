@@ -14404,7 +14404,7 @@ int CvPlayerAI::AI_countDeadlockedBonuses(CvPlot* pPlot) const
     {
         for (iDY = -(iRange); iDY <= iRange; iDY++)
         {
-            if (plotDistance(iDX, iDY, 0, 0) > CITY_PLOTS_RADIUS)
+            if (plotDistanceXY(pPlot->getY_INLINE(), iDX, iDY) > CITY_PLOTS_RADIUS)
             {
                 pLoopPlot = plotXY(pPlot->getX_INLINE(), pPlot->getY_INLINE(), iDX, iDY);
 
@@ -15393,7 +15393,7 @@ void CvPlayerAI::AI_advancedStartRevealRadius(CvPlot* pPlot, int iRadius)
 		{
 			for (int iY = -iRange; iY <= iRange; iY++)
 			{
-				if (plotDistance(0, 0, iX, iY) <= iRadius)
+				if (plotDistanceXY(pPlot->getY_INLINE(), iX, iY) <= iRadius)
 				{
 					CvPlot* pLoopPlot = plotXY(pPlot->getX_INLINE(), pPlot->getY_INLINE(), iX, iY);
 
@@ -15848,9 +15848,9 @@ void CvPlayerAI::AI_doAdvancedStart(bool bNoExit)
 				}
 				else
 				{
-					for (int iJ = 0; iJ < NUM_CARDINALDIRECTION_TYPES; iJ++)
+					for (int iJ = 0; iJ < numSideDirections(); iJ++)
 					{
-						CvPlot* pLoopPlot2 = plotCardinalDirection(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), (CardinalDirectionTypes)iJ);
+						CvPlot* pLoopPlot2 = plotSide(pLoopPlot->getX_INLINE(), pLoopPlot->getY_INLINE(), iJ);
 						if ((pLoopPlot2 != NULL) && (getAdvancedStartVisibilityCost(true, pLoopPlot2) > 0))
 						{
 							//Mildly maphackery but any smart human can see the terrain type of a tile.
@@ -16096,7 +16096,7 @@ void CvPlayerAI::AI_recalculateFoundValues(int iX, int iY, int iInnerRadius, int
 			pLoopPlot = plotXY(iX, iY, iLoopX, iLoopY);
 			if ((NULL != pLoopPlot) && !AI_isPlotCitySite(pLoopPlot))
 			{
-				if (stepDistance(0, 0, iLoopX, iLoopY) <= iInnerRadius)
+				if (stepDistanceXY(iY, iLoopX, iLoopY) <= iInnerRadius)
 				{
 					if (!((iLoopX == 0) && (iLoopY == 0)))
 					{

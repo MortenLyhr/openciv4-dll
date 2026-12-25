@@ -220,6 +220,13 @@ void CvMap::reset(CvMapInitData* pInitInfo)
 		}
 	}
 
+	if (isHexMap() && m_bWrapY && ((m_iGridHeight % 2) != 0))
+	{
+		// The hex map's rows alternate (odd rows stand half a plot east): top and bottom only
+		// meet when the number of rows is even.
+		m_bWrapY = false;
+	}
+
 	if (GC.getNumBonusInfos())
 	{
 		FAssertMsg((0 < GC.getNumBonusInfos()), "GC.getNumBonusInfos() is not greater than zero but an array is being allocated in CvMap::reset");
@@ -736,7 +743,7 @@ CvCity* CvMap::findCity(int iX, int iY, PlayerTypes eOwner, TeamTypes eTeam, boo
 							{
 								if ((eTeamAtWarWith == NO_TEAM) || atWar(GET_PLAYER((PlayerTypes)iI).getTeam(), eTeamAtWarWith))
 								{
-									if ((eDirection == NO_DIRECTION) || (estimateDirection(dxWrap(pLoopCity->getX_INLINE() - iX), dyWrap(pLoopCity->getY_INLINE() - iY)) == eDirection))
+									if ((eDirection == NO_DIRECTION) || (estimateDirection(plotINLINE(iX, iY), pLoopCity->plot()) == eDirection))
 									{
 										if ((pSkipCity == NULL) || (pLoopCity != pSkipCity))
 										{

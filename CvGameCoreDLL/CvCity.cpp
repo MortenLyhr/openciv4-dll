@@ -4733,7 +4733,7 @@ int CvCity::maxHurryPopulation() const
 
 int CvCity::cultureDistance(int iDX, int iDY) const
 {
-	return std::max(1, plotDistance(0, 0, iDX, iDY));
+	return std::max(1, plotDistanceXY(getY_INLINE(), iDX, iDY)); // (the hex map: the row decides)
 }
 
 

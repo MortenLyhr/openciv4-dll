@@ -1441,9 +1441,9 @@ bool CvPlot::isRiverSide() const
 	CvPlot* pLoopPlot;
 	int iI;
 
-	for (iI = 0; iI < NUM_CARDINALDIRECTION_TYPES; ++iI)
+	for (iI = 0; iI < numSideDirections(); ++iI)
 	{
-		pLoopPlot = plotCardinalDirection(getX_INLINE(), getY_INLINE(), ((CardinalDirectionTypes)iI));
+		pLoopPlot = plotSide(getX_INLINE(), getY_INLINE(), iI);
 
 		if (pLoopPlot != NULL)
 		{
@@ -1525,7 +1525,8 @@ CvPlot* CvPlot::getNearestLandPlotInternal(int iDistance) const
 	{
 		for (int iDY = -iDistance; iDY <= iDistance; iDY++)
 		{
-			if (abs(iDX) + abs(iDY) == iDistance)
+			// (the hex map: the ring of plots that many steps away)
+			if (isHexMap() ? (plotDistanceXY(getY_INLINE(), iDX, iDY) == iDistance) : (abs(iDX) + abs(iDY) == iDistance))
 			{
 				CvPlot* pPlot = plotXY(getX_INLINE(), getY_INLINE(), iDX, iDY);
 				if (pPlot != NULL)
@@ -2155,9 +2156,9 @@ bool CvPlot::canHaveImprovement(ImprovementTypes eImprovement, TeamTypes eTeam, 
 	{
 		bValid = false;
 
-		for (iI = 0; iI < NUM_CARDINALDIRECTION_TYPES; ++iI)
+		for (iI = 0; iI < numSideDirections(); ++iI)
 		{
-			pLoopPlot = plotCardinalDirection(getX_INLINE(), getY_INLINE(), ((CardinalDirectionTypes)iI));
+			pLoopPlot = plotSide(getX_INLINE(), getY_INLINE(), iI);
 
 			if (pLoopPlot != NULL)
 			{
@@ -2943,9 +2944,9 @@ PlayerTypes CvPlot::calculateCulturalOwner() const
 	{
 		bValid = true;
 
-		for (iI = 0; iI < NUM_CARDINALDIRECTION_TYPES; ++iI)
+		for (iI = 0; iI < numSideDirections(); ++iI)
 		{
-			pLoopPlot = plotCardinalDirection(getX_INLINE(), getY_INLINE(), ((CardinalDirectionTypes)iI));
+			pLoopPlot = plotSide(getX_INLINE(), getY_INLINE(), iI);
 
 			if (pLoopPlot != NULL)
 			{
@@ -4847,9 +4848,9 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 				// XXX might want to change this if we allow diagonal water movement...
 				if (isWater())
 				{
-					for (iI = 0; iI < NUM_CARDINALDIRECTION_TYPES; ++iI)
+					for (iI = 0; iI < numSideDirections(); ++iI)
 					{
-						pLoopPlot = plotCardinalDirection(getX_INLINE(), getY_INLINE(), ((CardinalDirectionTypes)iI));
+						pLoopPlot = plotSide(getX_INLINE(), getY_INLINE(), iI);
 
 						if (pLoopPlot != NULL)
 						{
@@ -4909,6 +4910,13 @@ void CvPlot::setPlotType(PlotTypes eNewValue, bool bRecalculate, bool bRebuildGr
 
 					for (iI = 0; iI < NUM_DIRECTION_TYPES; ++iI)
 					{
+						if (isHexMap() && !hexmap::isSide(iI))
+						{
+							// (the walk round the plot has six stops on the hex map: no plot
+							// north or south, and that is no change of area)
+							continue;
+						}
+
 						pLoopPlot = plotDirection(getX_INLINE(), getY_INLINE(), ((DirectionTypes)iI));
 
 						if (pLoopPlot != NULL)
@@ -8138,9 +8146,9 @@ void CvPlot::doFeature()
 						{
 							iProbability = 0;
 
-							for (iJ = 0; iJ < NUM_CARDINALDIRECTION_TYPES; iJ++)
+							for (iJ = 0; iJ < numSideDirections(); iJ++)
 							{
-								pLoopPlot = plotCardinalDirection(getX_INLINE(), getY_INLINE(), ((CardinalDirectionTypes)iJ));
+								pLoopPlot = plotSide(getX_INLINE(), getY_INLINE(), iJ);
 
 								if (pLoopPlot != NULL)
 								{
@@ -8156,6 +8164,14 @@ void CvPlot::doFeature()
 										}
 									}
 								}
+							}
+
+							if (isHexMap())
+							{
+								// (six neighbours to grow from instead of four: the same chance
+								// from a plot ringed by forest as on the square map)
+								iProbability *= NUM_CARDINALDIRECTION_TYPES;
+								iProbability /= hexmap::NUM_SIDES;
 							}
 
 							iProbability *= std::max(0, (GC.getFEATURE_GROWTH_MODIFIER() + 100));

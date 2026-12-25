@@ -15695,7 +15695,7 @@ bool CvUnitAI::AI_reconSpy(int iRange)
 		for (iY = -iSearchRange; iY <= iSearchRange; iY++)
 		{
 			pLoopPlot = plotXY(getX_INLINE(), getY_INLINE(), iX, iY);
-			int iDistance = stepDistance(0, 0, iX, iY);
+			int iDistance = stepDistanceXY(getY_INLINE(), iX, iY);
 			if ((iDistance > 0) && (pLoopPlot != NULL) && AI_plotValid(pLoopPlot))
 			{
 				int iValue = 0;
