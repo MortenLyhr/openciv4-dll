@@ -231,6 +231,16 @@ namespace hexmap
 {
 	inline int g_iExplorerSight = 0;
 	inline int g_iExplorerMoves = 0;
+
+	// Candidates for making up for a city's 19 plots (21 on the square map); all off (0) unless
+	// the mod's defines set them: HEX_CITY_PLOT_FOOD and HEX_CITY_PLOT_PRODUCTION (extra yield of
+	// the city's own plot), HEX_GROWTH_PERCENT (the food a city needs to grow, in percent of the
+	// square game's; 0 = unchanged), HEX_CITY_HEALTH and HEX_CITY_HAPPY (extra in every city).
+	inline int g_iCityPlotFood = 0;
+	inline int g_iCityPlotProduction = 0;
+	inline int g_iGrowthPercent = 0;
+	inline int g_iCityHealth = 0;
+	inline int g_iCityHappy = 0;
 }
 
 

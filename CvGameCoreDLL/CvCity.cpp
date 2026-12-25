@@ -4265,7 +4265,7 @@ int CvCity::happyLevel() const
 {
 	int iHappiness;
 
-	iHappiness = 0;
+	iHappiness = hexmap::g_iCityHappy; // (the hex map's candidate, 0 otherwise)
 
 	iHappiness += std::max(0, getLargestCityHappiness());
 	iHappiness += std::max(0, getMilitaryHappiness());
@@ -4380,7 +4380,7 @@ int CvCity::goodHealth() const
 	int iTotalHealth;
 	int iHealth;
 
-	iTotalHealth = 0;
+	iTotalHealth = hexmap::g_iCityHealth; // (the hex map's candidate, 0 otherwise)
 
 	iHealth = getFreshWaterGoodHealth();
 	if (iHealth > 0)
@@ -4537,7 +4537,12 @@ int CvCity::foodDifference(bool bBottom) const
 
 int CvCity::growthThreshold() const
 {
-	return (GET_PLAYER(getOwnerINLINE()).getGrowthThreshold(getPopulation()));
+	const int iThreshold = GET_PLAYER(getOwnerINLINE()).getGrowthThreshold(getPopulation());
+	if (hexmap::g_iGrowthPercent > 0) // (the hex map's candidate, off otherwise)
+	{
+		return std::max(1, ((iThreshold * hexmap::g_iGrowthPercent) / 100));
+	}
+	return iThreshold;
 }
 
 

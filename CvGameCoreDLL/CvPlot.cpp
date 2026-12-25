@@ -6251,6 +6251,7 @@ int CvPlot::calculateYield(YieldTypes eYield, bool bDisplay) const
 			if (!bDisplay || pCity->isRevealed(GC.getGameINLINE().getActiveTeam(), false))
 			{
 				iYield += GC.getYieldInfo(eYield).getCityChange();
+				iYield += ((eYield == YIELD_FOOD) ? hexmap::g_iCityPlotFood : ((eYield == YIELD_PRODUCTION) ? hexmap::g_iCityPlotProduction : 0)); // (the hex map's candidates, 0 otherwise)
 				if (GC.getYieldInfo(eYield).getPopulationChangeDivisor() != 0)
 				{
 					iYield += ((pCity->getPopulation() + GC.getYieldInfo(eYield).getPopulationChangeOffset()) / GC.getYieldInfo(eYield).getPopulationChangeDivisor());
