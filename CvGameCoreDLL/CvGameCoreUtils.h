@@ -201,23 +201,20 @@ inline int stepDistance(int iX1, int iY1, int iX2, int iY2)													// Expos
 	return std::max(xDistance(iX1, iX2), yDistance(iY1, iY2));
 }
 
-// The distance of the plot (iDX, iDY) columns and rows away from a plot in row iY (what
-// plotDistance(0, 0, iDX, iDY) gives on the square map; on the hex map the row decides).
+// The distance of the plot that plotXY(x, y, iDX, iDY) gives (what plotDistance(0, 0, iDX, iDY)
+// is on the square map). On the hex map that plot is max(|iDX|, |iDY|) steps away (CvHexMap.h's
+// xyStep); the row is not needed there and is kept for the callers' sake.
 inline int plotDistanceXY(int iY, int iDX, int iDY)
 {
 	if (isHexMap())
 	{
-		return hexmap::distance(iDX, iDY, iY);
+		return std::max(abs(iDX), abs(iDY));
 	}
 	return (std::max(abs(iDX), abs(iDY)) + (std::min(abs(iDX), abs(iDY)) / 2));
 }
 
 inline int stepDistanceXY(int iY, int iDX, int iDY)
 {
-	if (isHexMap())
-	{
-		return hexmap::distance(iDX, iDY, iY);
-	}
 	return std::max(abs(iDX), abs(iDY));
 }
 
@@ -281,17 +278,20 @@ inline CvPlot* plotSide(int iX, int iY, int iIndex)
 	return plotDirection(iX, iY, sideDirection(iIndex));
 }
 
-// The plot (iDX, iDY) columns and rows away. On the hex map only when it is no further than
-// max(|iDX|, |iDY|) steps: a loop over the square -r..r then visits the hex disk of radius r,
-// each plot once.
+// The plot (iDX, iDY) columns and rows away. On the hex map the plot that the cell (iDX, iDY) of
+// a range loop stands for (CvHexMap.h's xyStep): a loop over the square -r..r visits the hex disk
+// of radius r, each plot once, and the plot is max(|iDX|, |iDY|) steps away. For the neighbours
+// and along the row it is the plot that many columns and rows away.
 inline CvPlot* plotXY(int iX, int iY, int iDX, int iDY)																// Exposed to Python
 {
 	if (isHexMap())
 	{
-		if (hexmap::distance(iDX, iDY, iY) > std::max(abs(iDX), abs(iDY)))
+		int iStepX, iStepY;
+		if (!hexmap::xyStep(iDX, iDY, iY, iStepX, iStepY))
 		{
 			return NULL;
 		}
+		return GC.getMapINLINE().plotINLINE((iX + iStepX), (iY + iStepY));
 	}
 	return GC.getMapINLINE().plotINLINE((iX + iDX), (iY + iDY));
 }

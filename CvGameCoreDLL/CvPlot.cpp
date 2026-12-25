@@ -1646,7 +1646,7 @@ CvPlot* CvPlot::getNearestLandPlotInternal(int iDistance) const
 		for (int iDY = -iDistance; iDY <= iDistance; iDY++)
 		{
 			// (the hex map: the ring of plots that many steps away)
-			if (isHexMap() ? (plotDistanceXY(getY_INLINE(), iDX, iDY) == iDistance) : (abs(iDX) + abs(iDY) == iDistance))
+			if (isHexMap() ? (std::max(abs(iDX), abs(iDY)) == iDistance) : (abs(iDX) + abs(iDY) == iDistance))
 			{
 				CvPlot* pPlot = plotXY(getX_INLINE(), getY_INLINE(), iDX, iDY);
 				if (pPlot != NULL)
@@ -1778,17 +1778,29 @@ void CvPlot::changeAdjacentSight(TeamTypes eTeam, int iRange, bool bIncrement, C
 
 	for(int i=0;i<(int)aSeeInvisibleTypes.size();i++)
 	{
-		for (int dx = -iRange; dx <= iRange; dx++)
+		for (int iCellX = -iRange; iCellX <= iRange; iCellX++)
 		{
-			for (int dy = -iRange; dy <= iRange; dy++)
+			for (int iCellY = -iRange; iCellY <= iRange; iCellY++)
 			{
+				int dx = iCellX;
+				int dy = iCellY;
+				if (isHexMap())
+				{
+					// (the cell of the loop stands for a plot of the hex disk, plotXY's rule:
+					// from here on dx, dy are that plot's own columns and rows from this one)
+					if (!hexmap::xyStep(iCellX, iCellY, getY_INLINE(), dx, dy))
+					{
+						continue;
+					}
+				}
+
 				//check if in facing direction
 				if (bAerial || shouldProcessDisplacementPlot(dx, dy, iRange - 1, eFacingDirection))
 				{
 					bool outerRing = false;
 					if (isHexMap())
 					{
-						// (rings by hex distance; plotXY below gives no plot beyond the range)
+						// (rings by hex distance)
 						outerRing = (hexmap::distance(dx, dy, getY_INLINE()) == iRange);
 					}
 					else if ((abs(dx) == iRange) || (abs(dy) == iRange))
@@ -1799,7 +1811,7 @@ void CvPlot::changeAdjacentSight(TeamTypes eTeam, int iRange, bool bIncrement, C
 					//check if anything blocking the plot
 					if (bAerial || canSeeDisplacementPlot(eTeam, dx, dy, dx, dy, true, outerRing))
 					{
-						CvPlot* pPlot = plotXY(getX_INLINE(), getY_INLINE(), dx, dy);
+						CvPlot* pPlot = plotXY(getX_INLINE(), getY_INLINE(), iCellX, iCellY);
 						if (NULL != pPlot)
 						{
 							pPlot->changeVisibilityCount(eTeam, ((bIncrement) ? 1 : -1), aSeeInvisibleTypes[i], bUpdatePlotGroups);
@@ -1809,9 +1821,9 @@ void CvPlot::changeAdjacentSight(TeamTypes eTeam, int iRange, bool bIncrement, C
 				
 				if (eFacingDirection != NO_DIRECTION)
 				{
-					if((abs(dx) <= 1) && (abs(dy) <= 1)) //always reveal adjacent plots when using line of sight
+					if((abs(iCellX) <= 1) && (abs(iCellY) <= 1)) //always reveal adjacent plots when using line of sight
 					{
-						CvPlot* pPlot = plotXY(getX_INLINE(), getY_INLINE(), dx, dy);
+						CvPlot* pPlot = plotXY(getX_INLINE(), getY_INLINE(), iCellX, iCellY);
 						if (NULL != pPlot)
 						{
 							pPlot->changeVisibilityCount(eTeam, 1, aSeeInvisibleTypes[i], bUpdatePlotGroups);

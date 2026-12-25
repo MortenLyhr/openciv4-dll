@@ -63,6 +63,32 @@ namespace hexmap
 	// caller picks the way round) and the first plot's row.
 	inline int distance(int iDX, int iDY, int iY) { return axialDistance(axialDQ(iDX, iDY, iY), iDY); }
 
+	// plotXY's rule on the hex map. The game's range loops run (iDX, iDY) over the square -r..r and
+	// expect the plots within r steps. The square's ring k (max(|iDX|, |iDY|) = k) has 8k cells, the
+	// hex ring k has 6k plots, so each cell of the square ring stands for one plot of the hex ring
+	// or for none:
+	//  - a cell of the ring's top or bottom row (|iDY| = k) is the plot that many columns and rows
+	//    away when that plot is k steps away, else none;
+	//  - a cell of its left or right column (|iDX| = k > |iDY|) is the west or east end of the hex
+	//    ring in that row.
+	// So a loop over the square -r..r visits the hex disk of radius r, each plot once, and the plot
+	// for (iDX, iDY) is max(|iDX|, |iDY|) steps away. Along the row itself (iDY = 0) and for the
+	// neighbours the cell is the plot that many columns and rows away; elsewhere the column can
+	// differ by up to |iDY| / 2. Gives the plot's difference of columns and rows from row iY.
+	inline bool xyStep(int iDX, int iDY, int iY, int& iStepX, int& iStepY)
+	{
+		const int iAbsX = iDX < 0 ? -iDX : iDX, iAbsY = iDY < 0 ? -iDY : iDY;
+		iStepX = iDX;
+		iStepY = iDY;
+		if (iAbsY >= iAbsX)
+		{
+			return distance(iDX, iDY, iY) == iAbsY;
+		}
+		const int iDQ = (iDX > 0) ? (iAbsX - (iDY > 0 ? iDY : 0)) : (-iAbsX - (iDY < 0 ? iDY : 0));
+		iStepX = offsetDX(iDQ, iDY, iY);
+		return true;
+	}
+
 	// The direction of the step (iDX, iDY) from row iY, or -1 when the two are not neighbours.
 	inline int direction(int iDX, int iDY, int iY)
 	{
