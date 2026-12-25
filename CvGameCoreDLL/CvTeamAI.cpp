@@ -676,9 +676,9 @@ bool CvTeamAI::AI_isLandTarget(TeamTypes eTeam) const
 	}
 
 	// (the hex map: a plot has six neighbours where the square map has eight, so the same border
-	// has fewer of their plots next to ours; 7 there gives as many land targets as 8 on squares,
-	// measured over 40 pairs of games)
-	if (AI_calculateAdjacentLandPlots(eTeam) < (isHexMap() ? 7 : 8))
+	// has fewer of their plots next to ours; 6 there (8 x 6/8) gives as many land targets as 8 on
+	// squares, measured over 40 pairs of games)
+	if (AI_calculateAdjacentLandPlots(eTeam) < (isHexMap() ? 6 : 8))
 	{
 		return false;
 	}
